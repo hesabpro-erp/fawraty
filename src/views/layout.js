@@ -19,6 +19,8 @@ export function doc({ title, description = '', body }) {
 <meta name="description" content="${esc(description)}" />
 <link rel="preload" href="/fonts/Tajawal-700.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="/styles.css" />
+<link rel="stylesheet" href="/overhaul.css" />
+<link rel="stylesheet" href="/guards.css" />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 </head>
 <body>
@@ -47,6 +49,12 @@ export function publicNav({ active = '' } = {}) {
         .map(([href, label]) => `<a href="${href}"${active === label ? ' style="color:#0f7a4f;font-weight:700"' : ''}>${label}</a>`)
         .join('\n      ')}
     </nav>
+    <details class="nav-toggle">
+      <summary aria-label="القائمة">☰</summary>
+      <nav class="nav-links-mobile">
+        ${links.map(([href, label]) => `<a href="${href}">${label}</a>`).join('')}
+      </nav>
+    </details>
     <div class="nav-actions">
       <span class="lang-pill">${globeIcon()}<span>عربي | EN</span></span>
       <a class="btn" href="/login">ابدأ مجانًا</a>
@@ -104,7 +112,7 @@ export function adminShell({ user, title, active, content, flash = '', error = '
     <header class="topbar">
       <h1>${esc(title)}</h1>
       <span class="lang-pill">${globeIcon()}<span>عربي | EN</span></span>
-      <button class="icon-btn" type="button" title="التنبيهات">🔔<span class="dot">3</span></button>
+      <button class="icon-btn" type="button" title="التنبيهات"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 10a5.5 5.5 0 0 1 11 0c0 4 1.4 5.4 2 6H4.5c.6-.6 2-2 2-6Z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg><span class="dot">3</span></button>
       <span class="user-chip"><span class="avatar">${esc(user.name.slice(0, 1))}</span>${esc(user.name)}</span>
     </header>
     <div class="content">

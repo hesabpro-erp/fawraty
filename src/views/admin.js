@@ -54,7 +54,7 @@ export function dashboardPage({ user, kpis, series, activity, overdueList, quote
       ${activity
         .map(
           (a) => `<div class="activity-row">
-            <div class="name"><span class="cell-icon"><span class="emoji">🧾</span></span>${esc(a.title)}</div>
+            <div class="name"><span class="cell-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.6h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8.4h6M9 12h6M9 15.4h3.6"/></svg></span>${esc(a.title)}</div>
             <div class="qty">${esc(a.detail)}</div>
             <div><a class="chip" href="/app/invoices">عرض</a></div>
           </div>`
@@ -67,7 +67,7 @@ export function dashboardPage({ user, kpis, series, activity, overdueList, quote
         ? overdueList
             .map(
               (i) => `<div class="activity-row">
-            <div class="name"><span class="cell-icon"><span class="emoji">⏰</span></span>${esc(i.number)}</div>
+            <div class="name"><span class="cell-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12.4" r="8"/><path d="M12 8v4.6l3.2 1.9"/></svg></span>${esc(i.number)}</div>
             <div class="qty">${esc(money(i.total - i.paid))}</div>
             <div><span class="chip red">متأخرة</span></div>
           </div>`
@@ -78,7 +78,7 @@ export function dashboardPage({ user, kpis, series, activity, overdueList, quote
       ${quotes
         .slice(0, 3)
         .map(
-          (q) => `<div class="activity-row"><div class="name"><span class="cell-icon"><span class="emoji">📄</span></span>${esc(q.number)} · ${esc(q.client)}</div>
+          (q) => `<div class="activity-row"><div class="name"><span class="cell-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.4h7.4L19 8v12.6H7z"/><path d="M14 3.6V8h4.6"/><path d="M9.6 12.4h6M9.6 15.8h4"/></svg></span>${esc(q.number)} · ${esc(q.client)}</div>
           <div class="qty">${esc(money(q.total))}</div><div>${statusChip(q.status)}</div></div>`
         )
         .join('')}

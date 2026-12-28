@@ -13,6 +13,8 @@ function heroBars(series) {
     </div>`;
 }
 
+const PHOTOS = { '🧾': 'invoice', '📄': 'contract', '⏰': 'calc', '💳': 'payment' };
+
 export function landingPage({ kpis, series, featured }) {
   const body = `${publicNav({ active: 'الرئيسية' })}
 <main>
@@ -41,7 +43,7 @@ export function landingPage({ kpis, series, featured }) {
           <div class="phone-head">Invoices</div>
           <div class="phone-rows">
             ${featured
-              .map((f) => `<div class="phone-row"><span>${esc(f.title)}</span><span>${esc(f.icon)}</span></div>`)
+              .map((f) => `<div class="phone-row"><span>${esc(f.title)}</span><span class="q">${esc(f.note)}</span></div>`)
               .join('\n            ')}
           </div>
         </div>
@@ -54,11 +56,11 @@ export function landingPage({ kpis, series, featured }) {
       <div class="strip-cards">
         ${featured
           .map(
-            (f) => `<div class="product-card">
-          <div class="product-thumb">${esc(f.icon)}</div>
+            (f) => { const photo = PHOTOS[f.icon]; return `<div class="product-card">
+          <div class="product-thumb">${photo ? `<img src="/img/${photo}.jpg" alt="${esc(f.title)}" width="800" height="600" loading="lazy" />` : esc(f.icon)}</div>
           <h4>${esc(f.title)}</h4>
           <span>${esc(f.note)}</span>
-        </div>`
+        </div>`; }
           )
           .join('\n        ')}
       </div>
@@ -71,10 +73,10 @@ export function landingPage({ kpis, series, featured }) {
       <p>كل مستنداتك في مكان واحد، وكل عميل تعرف رصيده بالظبط.</p>
     </div>
     <div class="feature-grid">
-      <div class="feature"><div class="ico">🧾</div><h3>فواتير في دقيقة</h3><p>اختار العميل والأصناف، النظام يحسب الضريبة والإجمالي ويطلع الفاتورة مرقمة.</p></div>
-      <div class="feature"><div class="ico">📄</div><h3>عروض أسعار</h3><p>ابعت عرض سعر وحوّله لفاتورة بضغطة، وتابع مين قبل ومين لسه بيراجع.</p></div>
-      <div class="feature"><div class="ico">⏰</div><h3>تذكيرات تحصيل</h3><p>الفواتير المتأخرة تظهر لك أول، وتقدر تجدول تذكير للعميل على واتساب أو إيميل.</p></div>
-      <div class="feature"><div class="ico">🔁</div><h3>فواتير متكررة</h3><p>اشتراكات ودعم شهري تتولد لوحدها في ميعادها بدون ما تفتكر.</p></div>
+      <div class="feature"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.6h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8.4h6M9 12h6M9 15.4h3.6"/></svg></div><h3>فواتير في دقيقة</h3><p>اختار العميل والأصناف، النظام يحسب الضريبة والإجمالي ويطلع الفاتورة مرقمة.</p></div>
+      <div class="feature"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.4h7.4L19 8v12.6H7z"/><path d="M14 3.6V8h4.6"/><path d="M9.6 12.4h6M9.6 15.8h4"/></svg></div><h3>عروض أسعار</h3><p>ابعت عرض سعر وحوّله لفاتورة بضغطة، وتابع مين قبل ومين لسه بيراجع.</p></div>
+      <div class="feature"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12.4" r="8"/><path d="M12 8v4.6l3.2 1.9"/></svg></div><h3>تذكيرات تحصيل</h3><p>الفواتير المتأخرة تظهر لك أول، وتقدر تجدول تذكير للعميل على واتساب أو إيميل.</p></div>
+      <div class="feature"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 10.4A7.4 7.4 0 0 1 17 6.2l2 2"/><path d="M19.4 13.6A7.4 7.4 0 0 1 7 17.8l-2-2"/><path d="M19 4.4v3.8h-3.8M5 19.6v-3.8h3.8"/></svg></div><h3>فواتير متكررة</h3><p>اشتراكات ودعم شهري تتولد لوحدها في ميعادها بدون ما تفتكر.</p></div>
     </div>
   </section>
 
