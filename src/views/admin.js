@@ -1,0 +1,436 @@
+import { adminShell, esc } from './layout.js';
+import { money, num, arDate, arShortDate, arDateTime } from '../format.js';
+
+function chart(series, height = 250) {
+  const max = Math.max(...series.map((s) => s.total), 1);
+  return `<div class="chart" style="height:${height}px">
+    ${series
+      .map((s) => {
+        const h = Math.max(6, Math.round((s.total / max) * 100));
+        return `<div class="col">
+          <div class="val">${esc(num(s.total))}</div>
+          <div class="bar" style="height:${h}%" title="${esc(arShortDate(s.day))} · ${esc(money(s.total))}"></div>
+          <div class="cap">${esc(arShortDate(s.day))}</div>
+        </div>`;
+      })
+      .join('\n    ')}
+  </div>`;
+}
+
+function kpi(label, value, hint = '', tone = '') {
+  return `<div class="kpi"><div class="l">${esc(label)}</div><div class="v">${esc(value)}</div>${hint ? `<div class="hint ${tone}">${esc(hint)}</div>` : ''}</div>`;
+}
+
+function statusChip(status) {
+  const map = {
+    'مدفوعة': '',
+    'مرسلة': 'navy',
+    'متأخرة': 'red',
+    'مسودة': 'grey',
+    'مقبول': '',
+    'مرفوض': 'red',
+    'مجدول': 'amber',
+    'أُرسل': 'navy',
+  };
+  return `<span class="chip ${map[status] ?? 'grey'}">${esc(status)}</span>`;
+}
+
+export function dashboardPage({ user, kpis, series, activity, overdueList, quotes, flash }) {
+  const content = `
+  <div class="kpi-grid">
+    ${kpi('فاتورة', num(kpis.invoices), `${kpis.overdue} فاتورة متأخرة`, kpis.overdue ? 'down' : '')}
+    ${kpi('تم تحصيله', money(kpis.collected), 'إجمالي المحصّل', 'up')}
+    ${kpi('مستحق', money(kpis.due), `${kpis.openQuotes} عرض سعر مفتوح`, 'down')}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>الأداء خلال 14 يوم</h3><span class="muted">إجمالي ${esc(money(series.reduce((a, s) => a + s.total, 0)))}</span></div>
+    ${chart(series)}
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-head"><h3>آخر النشاط</h3><a class="muted" href="/app/invoices">كل الفواتير</a></div>
+      ${activity
+        .map(
+          (a) => `<div class="activity-row">
+            <div class="name"><span class="cell-icon"><span class="emoji">🧾</span></span>${esc(a.title)}</div>
+            <div class="qty">${esc(a.detail)}</div>
+            <div><a class="chip" href="/app/invoices">عرض</a></div>
+          </div>`
+        )
+        .join('\n      ')}
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>فواتير متأخرة</h3><a class="muted" href="/app/reminders">تذكيرات</a></div>
+      ${overdueList.length
+        ? overdueList
+            .map(
+              (i) => `<div class="activity-row">
+            <div class="name"><span class="cell-icon"><span class="emoji">⏰</span></span>${esc(i.number)}</div>
+            <div class="qty">${esc(money(i.total - i.paid))}</div>
+            <div><span class="chip red">متأخرة</span></div>
+          </div>`
+            )
+            .join('')
+        : '<p class="cell-muted">لا توجد فواتير متأخرة.</p>'}
+      <div class="card-head" style="margin-top:14px"><h3>عروض أسعار مرسلة</h3><a class="muted" href="/app/quotes">الكل</a></div>
+      ${quotes
+        .slice(0, 3)
+        .map(
+          (q) => `<div class="activity-row"><div class="name"><span class="cell-icon"><span class="emoji">📄</span></span>${esc(q.number)} · ${esc(q.client)}</div>
+          <div class="qty">${esc(money(q.total))}</div><div>${statusChip(q.status)}</div></div>`
+        )
+        .join('')}
+    </div>
+  </div>`;
+
+  return adminShell({ user, title: 'لوحة التحكم', active: '/app', content, flash });
+}
+
+export function clientsPage({ user, clients, flash }) {
+  const content = `
+  <div class="kpi-grid four">
+    ${kpi('العملاء', num(clients.length), 'مسجلين')}
+    ${kpi('إجمالي المفوتر', money(clients.reduce((a, c) => a + c.billed, 0)), 'كل الفواتير')}
+    ${kpi('مستحق على العملاء', money(clients.reduce((a, c) => a + c.open, 0)), 'غير محصّل', 'down')}
+    ${kpi('متوسط الفاتورة للعميل', money(clients.reduce((a, c) => a + c.billed, 0) / (clients.length || 1)), 'تقديري')}
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>العملاء</h3><span class="muted">${esc(num(clients.length))} عميل</span></div>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>العميل</th><th>مسؤول التواصل</th><th>الهاتف</th><th>المدينة</th><th>الرقم الضريبي</th><th>إجمالي المفوتر</th><th>المستحق</th></tr></thead>
+        <tbody>
+          ${clients
+            .map(
+              (c) => `<tr><td class="cell-strong">${esc(c.name)}</td><td>${esc(c.contact)}</td>
+              <td class="cell-muted" dir="ltr">${esc(c.phone)}</td><td class="cell-muted">${esc(c.city)}</td>
+              <td class="cell-muted" dir="ltr">${esc(c.tax_no || '—')}</td>
+              <td>${esc(money(c.billed))}</td>
+              <td class="${c.open > 0 ? 'cell-strong' : 'cell-muted'}">${esc(money(c.open))}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>`;
+  return adminShell({ user, title: 'العملاء', active: '/app/clients', content, flash });
+}
+
+export function itemsPage({ user, items, flash }) {
+  const content = `
+  <div class="kpi-grid four">
+    ${kpi('الأصناف', num(items.length), 'خدمات ومنتجات')}
+    ${kpi('إجمالي المفوتر', money(items.reduce((a, i) => a + i.billed, 0)), 'من الفواتير')}
+    ${kpi('أعلى صنف', items[0] ? items[0].name : '—', items[0] ? money(items[0].billed) : '')}
+    ${kpi('نسبة الضريبة', '14%', 'على كل الأصناف')}
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>الأصناف والخدمات</h3><span class="muted">${esc(num(items.length))} صنف</span></div>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>الصنف</th><th>النوع</th><th>الوحدة</th><th>السعر</th><th>الضريبة</th><th>الكمية المفوترة</th><th>الإجمالي</th></tr></thead>
+        <tbody>
+          ${items
+            .map(
+              (i) => `<tr><td class="cell-strong">${esc(i.name)}</td><td><span class="chip navy">${esc(i.kind)}</span></td>
+              <td class="cell-muted">${esc(i.unit)}</td><td>${esc(money(i.price))}</td>
+              <td class="cell-muted">${esc(num(i.tax_rate))}%</td><td>${esc(num(i.qty))}</td>
+              <td class="cell-strong">${esc(money(i.billed))}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>`;
+  return adminShell({ user, title: 'الأصناف', active: '/app/items', content, flash });
+}
+
+export function quotesPage({ user, quotes, flash }) {
+  const content = `
+  <div class="kpi-grid four">
+    ${kpi('عروض الأسعار', num(quotes.length), 'خلال الفترة')}
+    ${kpi('قيمة العروض', money(quotes.reduce((a, q) => a + q.total, 0)), 'إجمالي')}
+    ${kpi('مقبولة', num(quotes.filter((q) => q.status === 'مقبول').length), 'تم تحويلها', 'up')}
+    ${kpi('مرسلة', num(quotes.filter((q) => q.status === 'مرسل').length), 'بانتظار الرد', 'down')}
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>عروض الأسعار</h3><span class="muted">آخر ${esc(num(quotes.length))} عرض</span></div>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>رقم العرض</th><th>العميل</th><th>التاريخ</th><th>صالح حتى</th><th>الإجمالي</th><th>الحالة</th></tr></thead>
+        <tbody>
+          ${quotes
+            .map(
+              (q) => `<tr><td class="cell-strong">${esc(q.number)}</td><td>${esc(q.client)}</td>
+              <td class="cell-muted">${esc(arDate(q.created_at))}</td><td class="cell-muted">${esc(arDate(q.valid_until))}</td>
+              <td class="cell-strong">${esc(money(q.total))}</td><td>${statusChip(q.status)}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>`;
+  return adminShell({ user, title: 'عروض الأسعار', active: '/app/quotes', content, flash });
+}
+
+export function invoicesPage({ user, invoices, totals, clients, items, flash, error, status = '' }) {
+  const filters = ['', 'مدفوعة', 'مرسلة', 'متأخرة', 'مسودة'];
+  const content = `
+  <div class="kpi-grid four">
+    ${kpi('الفواتير', num(totals.n), 'إجمالي')}
+    ${kpi('قيمة الفواتير', money(totals.total), 'قبل التحصيل')}
+    ${kpi('المحصّل', money(totals.paid), 'دخل فعلي', 'up')}
+    ${kpi('المستحق', money(totals.due), 'آجل', 'down')}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>فاتورة جديدة</h3><span class="muted">تُسجَّل كمسودة أو مرسلة</span></div>
+    <form method="post" action="/app/invoices/new">
+      <div class="form-row">
+        <div class="field"><label>العميل</label>
+          <select name="client_id" required>${clients.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>الصنف</label>
+          <select name="item_id" required>${items.map((i) => `<option value="${i.id}">${esc(i.name)} — ${esc(money(i.price))}</option>`).join('')}</select></div>
+        <div class="field"><label>الكمية</label><input type="number" name="qty" min="1" value="1" required /></div>
+      </div>
+      <div class="form-row two" style="margin-top:12px">
+        <div class="field"><label>الحالة</label>
+          <select name="status"><option value="مرسلة">مرسلة</option><option value="مدفوعة">مدفوعة</option><option value="مسودة">مسودة</option></select></div>
+        <div class="field" style="display:flex;align-items:flex-end"><button class="btn btn-block" type="submit">إصدار الفاتورة</button></div>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h3>الفواتير</h3>
+      <div class="filters">
+        ${filters.map((f) => `<a class="${f === status ? 'on' : ''}" href="/app/invoices${f ? `?status=${encodeURIComponent(f)}` : ''}">${esc(f || 'الكل')}</a>`).join('')}
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>رقم الفاتورة</th><th>العميل</th><th>الإصدار</th><th>الاستحقاق</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th></tr></thead>
+        <tbody>
+          ${invoices
+            .map(
+              (i) => `<tr><td class="cell-strong">${esc(i.number)}</td><td>${esc(i.client)}</td>
+              <td class="cell-muted">${esc(arDate(i.issue_date))}</td><td class="cell-muted">${esc(arDate(i.due_date))}</td>
+              <td class="cell-strong">${esc(money(i.total))}</td><td>${esc(money(i.paid))}</td>
+              <td class="${i.total - i.paid > 0 ? 'cell-strong' : 'cell-muted'}">${esc(money(i.total - i.paid))}</td>
+              <td>${statusChip(i.status)}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>`;
+  return adminShell({ user, title: 'الفواتير', active: '/app/invoices', content, flash, error });
+}
+
+export function paymentsPage({ user, payments, kpis, flash }) {
+  const content = `
+  <div class="kpi-grid four">
+    ${kpi('عدد الدفعات', num(payments.length), 'مسجلة')}
+    ${kpi('إجمالي المحصّل', money(kpis.collected), 'من الفواتير', 'up')}
+    ${kpi('المستحق', money(kpis.due), 'لم يُحصّل بعد', 'down')}
+    ${kpi('متوسط الدفعة', money(payments.reduce((a, p) => a + p.amount, 0) / (payments.length || 1)), 'لكل دفعة')}
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>سجل المدفوعات</h3><span class="muted">آخر ${esc(num(payments.length))} دفعة</span></div>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>المرجع</th><th>العميل</th><th>الفاتورة</th><th>طريقة الدفع</th><th>التاريخ</th><th>المبلغ</th></tr></thead>
+        <tbody>
+          ${payments
+            .map(
+              (p) => `<tr><td class="cell-strong">${esc(p.reference)}</td><td>${esc(p.client)}</td>
+              <td class="cell-muted">${esc(p.number || '—')}</td><td><span class="chip navy">${esc(p.method)}</span></td>
+              <td class="cell-muted">${esc(arDate(p.created_at))}</td><td class="cell-strong" style="color:#0f7a4f">${esc(money(p.amount))}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>`;
+  return adminShell({ user, title: 'المدفوعات', active: '/app/payments', content, flash });
+}
+
+export function recurringPage({ user, rows, flash }) {
+  const content = `
+  <div class="kpi-grid four">
+    ${kpi('فواتير متكررة', num(rows.length), 'نشطة')}
+    ${kpi('إجمالي شهري', money(rows.filter((r) => r.cycle === 'شهري').reduce((a, r) => a + r.amount, 0)), 'اشتراكات')}
+    ${kpi('أقرب استحقاق', rows[0] ? arDate(rows[0].next_run) : '—', rows[0] ? rows[0].title : '')}
+    ${kpi('قيمة العقود', money(rows.reduce((a, r) => a + r.amount, 0)), 'لكل دورة')}
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>الفواتير المتكررة</h3><span class="muted">تتولد تلقائيًا في ميعادها</span></div>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>الوصف</th><th>العميل</th><th>الدورة</th><th>القيمة</th><th>التشغيل القادم</th><th>الحالة</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              (r) => `<tr><td class="cell-strong">${esc(r.title)}</td><td>${esc(r.client)}</td>
+              <td><span class="chip navy">${esc(r.cycle)}</span></td><td>${esc(money(r.amount))}</td>
+              <td class="cell-muted">${esc(arDate(r.next_run))}</td>
+              <td>${r.active ? '<span class="chip">نشط</span>' : '<span class="chip grey">موقوف</span>'}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>`;
+  return adminShell({ user, title: 'الفواتير المتكررة', active: '/app/recurring', content, flash });
+}
+
+export function expensesPage({ user, rows, flash, kpis }) {
+  const total = rows.reduce((a, r) => a + r.amount, 0);
+  const content = `
+  <div class="kpi-grid four">
+    ${kpi('المصروفات', money(total), 'خلال الفترة', 'down')}
+    ${kpi('عدد البنود', num(rows.length), 'مسجلة')}
+    ${kpi('أعلى بند', rows.length ? rows.slice().sort((a, b) => b.amount - a.amount)[0].title : '—', rows.length ? money(rows.slice().sort((a, b) => b.amount - a.amount)[0].amount) : '')}
+    ${kpi('صافي الفترة', money(kpis.collected - total), 'محصّل − مصروفات', kpis.collected - total >= 0 ? 'up' : 'down')}
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>المصروفات</h3><span class="muted">${esc(num(rows.length))} بند</span></div>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>البند</th><th>التصنيف</th><th>التاريخ</th><th>المبلغ</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              (r) => `<tr><td class="cell-strong">${esc(r.title)}</td><td><span class="chip navy">${esc(r.category)}</span></td>
+              <td class="cell-muted">${esc(arDate(r.created_at))}</td><td class="cell-strong" style="color:#b91c1c">${esc(money(r.amount))}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>`;
+  return adminShell({ user, title: 'المصروفات', active: '/app/expenses', content, flash });
+}
+
+export function remindersPage({ user, rows, flash }) {
+  const content = `
+  <div class="kpi-grid four">
+    ${kpi('تذكيرات', num(rows.length), 'مسجلة')}
+    ${kpi('مجدولة', num(rows.filter((r) => r.status === 'مجدول').length), 'لم تُرسل بعد')}
+    ${kpi('أُرسلت', num(rows.filter((r) => r.status === 'أُرسل').length), 'تم التنبيه', 'up')}
+    ${kpi('قنوات', '2', 'واتساب وبريد')}
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>تذكيرات التحصيل</h3><span class="muted">مرتبطة بالفواتير المتأخرة</span></div>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>الفاتورة</th><th>العميل</th><th>القناة</th><th>الرسالة</th><th>موعد الإرسال</th><th>الحالة</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              (r) => `<tr><td class="cell-strong">${esc(r.number || '—')}</td><td>${esc(r.client || '—')}</td>
+              <td><span class="chip navy">${esc(r.channel)}</span></td><td class="cell-muted">${esc(r.message)}</td>
+              <td class="cell-muted">${esc(arDate(r.send_at))}</td><td>${statusChip(r.status)}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>`;
+  return adminShell({ user, title: 'التذكيرات', active: '/app/reminders', content, flash });
+}
+
+export function reportsPage({ user, series, months, topClients, statuses, kpis }) {
+  const content = `
+  <div class="kpi-grid four">
+    ${kpi('إجمالي الفواتير', money(kpis.total), `${num(kpis.invoices)} فاتورة`)}
+    ${kpi('المحصّل', money(kpis.collected), 'نسبة التحصيل ' + Math.round((kpis.collected / (kpis.total || 1)) * 100) + '%', 'up')}
+    ${kpi('المستحق', money(kpis.due), 'على العملاء', 'down')}
+    ${kpi('المصروفات', money(kpis.expenses), 'خلال الفترة', 'down')}
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>الفواتير اليومية</h3><span class="muted">آخر 14 يوم</span></div>
+    ${chart(series, 280)}
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-head"><h3>أعلى العملاء</h3></div>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>العميل</th><th>الفواتير</th><th>المفوتر</th><th>المستحق</th></tr></thead>
+          <tbody>
+            ${topClients
+              .map(
+                (c) => `<tr><td class="cell-strong">${esc(c.name)}</td><td>${esc(num(c.invoices))}</td>
+                <td>${esc(money(c.billed))}</td><td class="cell-muted">${esc(money(c.open))}</td></tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>حسب الحالة</h3></div>
+      ${statuses
+        .map((s) => {
+          const maxN = Math.max(...statuses.map((x) => x.n), 1);
+          return `<div style="margin-bottom:14px">
+            <div class="stat-line" style="border:0;padding-bottom:6px"><span>${esc(s.status)} · ${esc(num(s.n))} فاتورة</span><b>${esc(money(s.total))}</b></div>
+            <div class="progress"><i style="width:${Math.round((s.n / maxN) * 100)}%"></i></div>
+          </div>`;
+        })
+        .join('')}
+      <div class="card-head" style="margin-top:16px"><h3>آخر 6 شهور</h3></div>
+      ${months
+        .map(
+          (m) => `<div class="stat-line"><span>${esc(m.month)} · ${esc(num(m.n))} فاتورة</span><b>${esc(money(m.total))}</b></div>`
+        )
+        .join('')}
+    </div>
+  </div>`;
+  return adminShell({ user, title: 'التقارير', active: '/app/reports', content });
+}
+
+export function settingsPage({ user, settings, flash }) {
+  const content = `
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-head"><h3>بيانات النشاط</h3></div>
+      <form method="post" action="/app/settings">
+        <div class="field"><label>اسم النشاط</label><input name="company_name" value="${esc(settings.company_name)}" required /></div>
+        <div class="form-row two">
+          <div class="field"><label>الهاتف</label><input name="phone" value="${esc(settings.phone)}" dir="ltr" /></div>
+          <div class="field"><label>الرقم الضريبي</label><input name="tax_no" value="${esc(settings.tax_no)}" dir="ltr" /></div>
+        </div>
+        <div class="field"><label>العنوان</label><input name="address" value="${esc(settings.address)}" /></div>
+        <div class="form-row two">
+          <div class="field"><label>العملة</label><input name="currency" value="${esc(settings.currency)}" /></div>
+          <div class="field"><label>نسبة الضريبة %</label><input name="tax_rate" type="number" min="0" max="100" value="${esc(settings.tax_rate)}" /></div>
+        </div>
+        <button class="btn" type="submit" style="margin-top:6px">حفظ الإعدادات</button>
+      </form>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>المستخدمون والصلاحيات</h3></div>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>المستخدم</th><th>الدور</th><th>الصلاحيات</th></tr></thead>
+          <tbody>
+            <tr><td class="cell-strong">محمد رجب</td><td><span class="chip">مدير</span></td><td class="cell-muted">كل الشاشات والإعدادات</td></tr>
+            <tr><td class="cell-strong">خالد فتحي</td><td><span class="chip navy">محاسب</span></td><td class="cell-muted">فواتير وتحصيل، بدون إعدادات</td></tr>
+            <tr><td class="cell-strong">محل السلام</td><td><span class="chip navy">صاحب نشاط</span></td><td class="cell-muted">تطبيق الموبايل فقط</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card-head" style="margin-top:18px"><h3>معلومات النظام</h3></div>
+      <div class="stat-line"><span>الإصدار</span><b>1.0.0</b></div>
+      <div class="stat-line"><span>قاعدة البيانات</span><b>SQLite</b></div>
+      <div class="stat-line"><span>اللغة الافتراضية</span><b>العربية (RTL)</b></div>
+      <div class="stat-line"><span>ترقيم الفواتير</span><b>${esc(settings.invoice_prefix)}-1045</b></div>
+    </div>
+  </div>`;
+  return adminShell({ user, title: 'الإعدادات', active: '/app/settings', content, flash });
+}
