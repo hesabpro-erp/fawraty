@@ -97,10 +97,10 @@ export function publicFooter() {
       <p style="color:#6b7a90;font-size:13.5px;max-width:280px">نظام فواتير وتحصيل للمكاتب والشركات الصغيرة. أصدر فاتورة، أرسل عرض سعر، وتابع اللي ليك عند العملاء.</p>
     </div>
     <div><h4>المنتج</h4><ul><li><a href="/#invoices">الفواتير</a></li><li><a href="/#quotes">العروض</a></li><li><a href="/login">تسجيل الدخول</a></li></ul></div>
-    <div><h4>الشركة</h4><ul><li>${esc(getSetting('company_name', ''))}</li><li>${esc(getSetting('address', ''))}</li><li>${esc(getSetting('phone', ''))}</li></ul></div>
+    <div><h4>الشركة</h4><ul><li>${esc(getSetting('company_name', ''))}</li><li>${esc(getSetting('address', ''))}</li><li><bdi dir="ltr">${esc(getSetting('phone', ''))}</bdi></li></ul></div>
     <div><h4>الدعم</h4><ul><li>دليل الاستخدام</li><li>الأسئلة الشائعة</li><li>سياسة الخصوصية</li></ul></div>
   </div>
-  <div class="note">© 2026 Fawraty</div>
+  <div class="note"><bdi dir="ltr">© 2026 Fawraty</bdi></div>
 </footer>`;
 }
 
