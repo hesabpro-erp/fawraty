@@ -271,3 +271,16 @@ table.data td { font-size: 14px; }
 
 /* every cell but the name column stays on one line */
 .data td:not(:first-child) { white-space: nowrap; }
+
+/* At 1280 the card gives the table 905px of content box, but the 940px floor made
+   it scroll and pushed the status column out of view. Below 1360 the floor comes
+   off: money cells keep their own nowrap, and the columns that can wrap, wrap. */
+@media (max-width: 1360px) {
+  .table-wrap .data {
+    min-width: 0;
+  }
+  .table-wrap .data th,
+  .table-wrap .data td {
+    white-space: normal;
+  }
+}

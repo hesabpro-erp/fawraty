@@ -309,6 +309,8 @@ const server = http.createServer(async (req, res) => {
           clients: q.clients(),
           items: q.items(),
           status,
+          base: '/app/staff/invoices',
+          total: q.invoicesCount(status),
           flash: msg,
           error: err,
         }));
@@ -487,6 +489,8 @@ const server = http.createServer(async (req, res) => {
           clients: q.clients(),
           items: q.items(),
           status,
+          base: '/app/invoices',
+          total: q.invoicesCount(status),
           flash: msg,
           error: err,
         }));

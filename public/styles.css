@@ -1717,3 +1717,14 @@ table.data tbody tr:hover {
 .mini-bars span[data-tip]:hover::after {
   opacity: 1;
 }
+
+/* The invoice table has seven columns; at 1280 it was 35px wider than its card,
+   which pushed the status column behind a scrollbar. Tighten the padding before
+   the card starts scrolling. */
+@media (max-width: 1360px) {
+  table.data th,
+  table.data td {
+    padding-inline: 7px;
+    font-size: 13px;
+  }
+}

@@ -1,4 +1,4 @@
-import { adminShell, esc } from './layout.js';
+import { adminShell, esc, staffBase } from './layout.js';
 import { money, num, arDate, arShortDate, arDateTime, chartDate, currencyLabel, seedText } from '../format.js';
 
 // A chart carries three labels - first, middle and last from its own series,
@@ -43,6 +43,7 @@ function statusChip(status) {
 }
 
 export function dashboardPage({ user, kpis, series, activity, overdueList, quotes, flash }) {
+  const base = staffBase(user);
   const content = `
   <div class="kpi-grid">
     ${kpi('الفواتير', num(kpis.invoices), 'إجمالي الفواتير')}
@@ -57,7 +58,7 @@ export function dashboardPage({ user, kpis, series, activity, overdueList, quote
 
   <div class="grid-2">
     <div class="card">
-      <div class="card-head"><h3>آخر النشاط</h3><a class="muted" href="/app/invoices">كل الفواتير</a></div>
+      <div class="card-head"><h3>آخر النشاط</h3><a class="muted" href="${base}/invoices">كل الفواتير</a></div>
       ${activity
         .map(
           (a) => `<div class="activity-row">
@@ -69,7 +70,7 @@ export function dashboardPage({ user, kpis, series, activity, overdueList, quote
         .join('\n      ')}
     </div>
     <div class="card">
-      <div class="card-head"><h3>فواتير متأخرة</h3><a class="muted" href="/app/reminders">${num(kpis.overdue)} · تذكيرات</a></div>
+      <div class="card-head"><h3>فواتير متأخرة</h3><a class="muted" href="${user.role === 'admin' ? '/app/reminders' : `${base}/invoices?status=${encodeURIComponent('متأخرة')}`}">${num(kpis.overdue)} · تذكيرات</a></div>
       ${overdueList.length
         ? overdueList
             .map(
@@ -81,7 +82,7 @@ export function dashboardPage({ user, kpis, series, activity, overdueList, quote
             )
             .join('')
         : '<p class="cell-muted">لا توجد فواتير متأخرة.</p>'}
-      <div class="card-head" style="margin-top:14px"><h3>عروض أسعار مرسلة</h3><a class="muted" href="/app/quotes">الكل</a></div>
+      <div class="card-head" style="margin-top:14px"><h3>عروض أسعار مرسلة</h3><a class="muted" href="${base}/quotes">الكل</a></div>
       ${quotes
         .slice(0, 3)
         .map(
@@ -208,8 +209,10 @@ export function quotesPage({ user, quotes, flash }) {
   return adminShell({ user, title: 'عروض الأسعار', active: '/app/quotes', content, flash });
 }
 
-export function invoicesPage({ user, invoices, totals, clients, items, flash, error, status = '' }) {
+export function invoicesPage({ user, invoices, totals, clients, items, flash, error, status = '', base = '/app/invoices', total = 0 }) {
   const filters = ['', 'مدفوعة', 'مرسلة', 'متأخرة', 'مسودة'];
+  const shown = invoices.length;
+  const capped = total > shown;
   const content = `
   <div class="kpi-grid four">
     ${kpi('الفواتير', num(totals.n), 'إجمالي')}
@@ -220,7 +223,7 @@ export function invoicesPage({ user, invoices, totals, clients, items, flash, er
 
   <div class="card">
     <div class="card-head"><h3>فاتورة جديدة</h3><span class="muted">تُسجَّل كمسودة أو مرسلة</span></div>
-    <form method="post" action="/app/invoices/new">
+    <form method="post" action="${base}/new">
       <div class="form-row invoice-row">
         <div class="field"><label>العميل</label>
           <select name="client_id" required>${clients.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
@@ -238,9 +241,9 @@ export function invoicesPage({ user, invoices, totals, clients, items, flash, er
 
   <div class="card">
     <div class="card-head">
-      <h3>الفواتير</h3>
+      <h3>الفواتير${capped ? ` <span class="muted" style="font-weight:500;font-size:13px">— ${esc(num(shown))} من ${esc(num(total))}</span>` : ''}</h3>
       <div class="filters">
-        ${filters.map((f) => `<a class="${f === status ? 'on' : ''}" href="/app/invoices${f ? `?status=${encodeURIComponent(f)}` : ''}">${esc(f || 'الكل')}</a>`).join('')}
+        ${filters.map((f) => `<a class="${f === status ? 'on' : ''}" href="${base}${f ? `?status=${encodeURIComponent(f)}` : ''}">${esc(f || 'الكل')}</a>`).join('')}
       </div>
     </div>
     <div class="table-wrap">

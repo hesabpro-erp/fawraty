@@ -77,6 +77,13 @@ export function invoicesList(limit = 40, status = '') {
   );
 }
 
+export function invoicesCount(status = '') {
+  const row = status
+    ? one('SELECT count(*) AS n FROM invoices WHERE status = ?', status)
+    : one('SELECT count(*) AS n FROM invoices');
+  return row ? row.n : 0;
+}
+
 export function invoiceTotals() {
   return one(
     `SELECT count(*) AS n, coalesce(sum(total),0) AS total, coalesce(sum(paid),0) AS paid,
