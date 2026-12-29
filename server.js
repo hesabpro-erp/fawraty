@@ -4,7 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { one, run, isSeeded } from './src/db.js';
 import { seed } from './src/seed.js';
-import { verifyPassword, signSession, readSession } from './src/auth.js';
+import { verifyPassword, signSession, readSession, hashPassword } from './src/auth.js';
+import { LANGS, langOf, translateHtml, labelCells } from './src/i18n.js';
 import * as q from './src/queries.js';
 import { landingPage } from './src/views/landing.js';
 import { loginPage } from './src/views/login.js';
@@ -65,8 +66,12 @@ function redirect(res, location, headers = {}) {
 }
 
 function sendHtml(res, html, status = 200) {
+  let body = labelCells(html);
+  if (res.lang === 'en') {
+    body = translateHtml(body).replace('<html lang="ar" dir="rtl">', '<html lang="en" dir="ltr">');
+  }
   res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8' });
-  res.end(html);
+  res.end(body);
 }
 
 function serveStatic(req, res, pathname) {
@@ -85,8 +90,8 @@ function serveStatic(req, res, pathname) {
 
 function homeFor(user) {
   if (!user) return '/login';
-  if (user.role === 'merchant') return '/m/owner';
-  return '/app';
+  if (user.role === 'admin') return '/app';
+  return '/m/owner';
 }
 
 function createInvoice({ clientId, itemId, qty, status, userId }) {
@@ -141,6 +146,18 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ ok: true, invoices: one('SELECT count(*) AS n FROM invoices').n }));
     return;
+  }
+
+  res.lang = langOf(req);
+
+  if (pathname.startsWith('/lang/')) {
+    const code = pathname.slice(6);
+    if (LANGS.includes(code)) {
+      let back = '/';
+      try { if (req.headers.referer) { const u = new URL(req.headers.referer); back = u.pathname + u.search; } } catch {}
+      redirect(res, back, { 'Set-Cookie': `lang=${code}; Path=/; Max-Age=31536000; SameSite=Lax` });
+      return;
+    }
   }
 
   if (serveStatic(req, res, pathname)) return;
@@ -204,7 +221,7 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname.startsWith('/app')) {
       if (!user) return redirect(res, `/login?next=${encodeURIComponent(pathname)}`);
-      if (!['admin', 'staff'].includes(user.role)) return redirect(res, homeFor(user));
+      if (user.role !== 'admin') return redirect(res, homeFor(user));
 
       if (pathname === '/app') {
         sendHtml(res, admin.dashboardPage({
@@ -220,12 +237,119 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (pathname === '/app/clients') {
-        sendHtml(res, admin.clientsPage({ user, clients: q.clientsList(), flash: msg }));
+        if (req.method === 'POST') {
+          const body = await readBody(req);
+          const action = String(body.get('action') || 'create');
+          if (action === 'delete') {
+            const out = q.deleteClient(Number(body.get('id')));
+            if (!out.ok) return redirect(res, `/app/clients?err=${encodeURIComponent(out.error)}`);
+            return redirect(res, `/app/clients?msg=${encodeURIComponent('تم حذف العميل')}`);
+          }
+          const name = String(body.get('name') || '').trim();
+          const contact = String(body.get('contact') || '').trim();
+          const phone = String(body.get('phone') || '').trim();
+          const city = String(body.get('city') || '').trim();
+          const taxNo = String(body.get('tax_no') || '').trim();
+          if (!name || !contact || !phone || !city) {
+            const keep = new URLSearchParams({ err: 'اكمل بيانات العميل', name, contact, phone, city, tax_no: taxNo });
+            return redirect(res, `/app/clients?${keep.toString()}`);
+          }
+          q.createClient({ name, contact, phone, city, taxNo });
+          return redirect(res, `/app/clients?msg=${encodeURIComponent(`تمت إضافة ${name}`)}`);
+        }
+        sendHtml(res, admin.clientsPage({
+          user,
+          clients: q.clientsList(),
+          flash: msg,
+          error: err,
+          form: {
+            name: url.searchParams.get('name') || '',
+            contact: url.searchParams.get('contact') || '',
+            phone: url.searchParams.get('phone') || '',
+            city: url.searchParams.get('city') || '',
+            tax_no: url.searchParams.get('tax_no') || '',
+          },
+        }));
         return;
       }
 
       if (pathname === '/app/items') {
-        sendHtml(res, admin.itemsPage({ user, items: q.itemsList(), flash: msg }));
+        if (req.method === 'POST') {
+          const body = await readBody(req);
+          const action = String(body.get('action') || 'create');
+          if (action === 'delete') {
+            const out = q.deleteItem(Number(body.get('id')));
+            if (!out.ok) return redirect(res, `/app/items?err=${encodeURIComponent(out.error)}`);
+            return redirect(res, `/app/items?msg=${encodeURIComponent('تم حذف الصنف')}`);
+          }
+          const name = String(body.get('name') || '').trim();
+          const kind = String(body.get('kind') || 'خدمة').trim();
+          const unit = String(body.get('unit') || '').trim();
+          const price = Number(body.get('price') || 0);
+          const taxRate = Number(body.get('tax_rate') || 14);
+          if (!name || !unit || !(price >= 0)) {
+            const keep = new URLSearchParams({ err: 'اكمل بيانات الصنف', name, kind, unit, price: String(price), tax_rate: String(taxRate) });
+            return redirect(res, `/app/items?${keep.toString()}`);
+          }
+          q.createItem({ name, kind, unit, price, taxRate });
+          return redirect(res, `/app/items?msg=${encodeURIComponent(`تمت إضافة ${name}`)}`);
+        }
+        sendHtml(res, admin.itemsPage({
+          user,
+          items: q.itemsList(),
+          flash: msg,
+          error: err,
+          form: {
+            name: url.searchParams.get('name') || '',
+            kind: url.searchParams.get('kind') || '',
+            unit: url.searchParams.get('unit') || '',
+            price: url.searchParams.get('price') || '',
+            tax_rate: url.searchParams.get('tax_rate') || '',
+          },
+        }));
+        return;
+      }
+
+      if (pathname === '/app/admin') {
+        if (user.role !== 'admin') return redirect(res, '/app');
+        if (req.method === 'POST') {
+          const body = await readBody(req);
+          const action = String(body.get('action') || 'create');
+          if (action === 'delete') {
+            const id = Number(body.get('id'));
+            if (id === user.id) {
+              return redirect(res, `/app/admin?err=${encodeURIComponent('لا يمكنك حذف حسابك')}`);
+            }
+            const target = one('SELECT * FROM users WHERE id = ?', id);
+            if (target && target.role === 'admin' && q.adminCount() <= 1) {
+              return redirect(res, `/app/admin?err=${encodeURIComponent('لا يمكن حذف آخر مدير في النظام')}`);
+            }
+            q.deleteUser(id);
+            return redirect(res, `/app/admin?msg=${encodeURIComponent('تم حذف المستخدم')}`);
+          }
+          const name = String(body.get('name') || '').trim();
+          const email = String(body.get('email') || '').trim().toLowerCase();
+          const password = String(body.get('password') || '');
+          const role = String(body.get('role') || 'staff');
+          const jobTitle = String(body.get('job_title') || '').trim();
+          if (!name || !email || password.length < 8) {
+            return redirect(res, `/app/admin?err=${encodeURIComponent('اكمل البيانات وكلمة المرور 8 حروف على الأقل')}`);
+          }
+          if (one('SELECT id FROM users WHERE lower(email) = ?', email)) {
+            return redirect(res, `/app/admin?err=${encodeURIComponent('البريد مستخدم بالفعل')}`);
+          }
+          q.createUser({ name, email, passwordHash: hashPassword(password), role, jobTitle: jobTitle || 'موظف' });
+          return redirect(res, `/app/admin?msg=${encodeURIComponent(`تمت إضافة ${name}`)}`);
+        }
+        const users = q.usersList();
+        sendHtml(res, admin.usersPage({
+          user,
+          users,
+          admins: q.adminCount(),
+          staff: users.filter((u) => u.role !== 'admin').length,
+          flash: msg,
+          error: err,
+        }));
         return;
       }
 
@@ -319,7 +443,7 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname.startsWith('/m/owner')) {
       if (!user) return redirect(res, '/login?next=/m/owner');
-      if (!['merchant', 'admin'].includes(user.role)) return redirect(res, homeFor(user));
+      if (!['merchant', 'staff', 'admin'].includes(user.role)) return redirect(res, '/login');
 
       if (pathname === '/m/owner/new' && req.method === 'POST') {
         const body = await readBody(req);

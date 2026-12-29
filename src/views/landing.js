@@ -24,7 +24,7 @@ export function landingPage({ kpis, series, featured }) {
         <h1>فاتورتك في دقيقة<br />وتحصيلك تحت عينك</h1>
         <p>نظام سهل وسريع على الكمبيوتر والموبايل، بالعربي والإنجليزي.</p>
         <div class="hero-actions">
-          <a class="btn" href="/login">جرّب دلوقتي</a>
+          <a class="btn" href="/login">دخول النظام</a>
           <a class="btn btn-ghost" href="#invoices">شاهد العرض</a>
         </div>
       </div>
@@ -40,7 +40,7 @@ export function landingPage({ kpis, series, featured }) {
     <div class="hero-phone">
       <div class="phone-mock">
         <div class="phone-screen">
-          <div class="phone-head">Invoices</div>
+          <div class="phone-head">فواتير</div>
           <div class="phone-rows">
             ${featured
               .map((f) => `<div class="phone-row"><span>${esc(f.title)}</span><span class="q">${esc(f.note)}</span></div>`)
@@ -110,40 +110,13 @@ export function landingPage({ kpis, series, featured }) {
     </div>
   </section>
 
-  <section class="section" id="pricing" style="padding-top:0">
-    <div class="section-head">
-      <h2>أسعار واضحة بدون مفاجآت</h2>
-      <p>ابدأ مجانًا 14 يوم، وبعدها اختار الباقة اللي تناسب حجم شغلك.</p>
-    </div>
-    <div class="plans">
-      <div class="plan">
-        <h3>أساسي</h3>
-        <div class="price">149 ج<small> / شهريًا</small></div>
-        <ul><li>50 فاتورة شهريًا</li><li>عروض أسعار</li><li>تقرير تحصيل</li><li>مستخدم واحد</li></ul>
-        <a class="btn btn-outline" href="/login">ابدأ الآن</a>
-      </div>
-      <div class="plan highlight">
-        <h3>متقدم</h3>
-        <div class="price">349 ج<small> / شهريًا</small></div>
-        <ul><li>فواتير غير محدودة</li><li>فواتير متكررة وتذكيرات</li><li>تطبيق الموبايل</li><li>5 مستخدمين</li></ul>
-        <a class="btn" href="/login">ابدأ الآن</a>
-      </div>
-      <div class="plan">
-        <h3>شركات</h3>
-        <div class="price">699 ج<small> / شهريًا</small></div>
-        <ul><li>كل مميزات المتقدم</li><li>فروع ومستخدمين بلا حد</li><li>ربط مع المحاسب</li><li>دعم أولوية</li></ul>
-        <a class="btn btn-outline" href="/login">تواصل معنا</a>
-      </div>
-    </div>
-  </section>
-
   <section class="section" style="padding-top:0">
     <div class="cta-band">
       <div>
         <h2>جاهز تجرب Fawraty؟</h2>
         <p>ثلاث حسابات تجريبية جاهزة: مدير، محاسب، وصاحب نشاط.</p>
       </div>
-      <a class="btn" href="/login">دخول التجربة</a>
+      <a class="btn" href="/login">دخول النظام</a>
     </div>
   </section>
 </main>

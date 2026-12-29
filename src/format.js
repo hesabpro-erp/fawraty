@@ -44,6 +44,11 @@ export function arShortDate(input) {
   return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
 
+export function chartDate(input) {
+  const d = new Date(input);
+  return `${d.getDate()}/${d.getMonth() + 1}`;
+}
+
 export function arDay(input) {
   return DAYS[new Date(input).getDay()];
 }

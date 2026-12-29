@@ -213,3 +213,58 @@ table.data td { font-size: 14px; }
   .content { padding: var(--s-6) var(--s-7) var(--s-8); }
   .hero-inner { min-height: 460px; }
 }
+
+/* ---------- logo lockup ---------- */
+.logo { display: inline-flex; align-items: center; gap: 10px; direction: ltr; }
+.logo-mark { display: inline-flex; width: 34px; height: 34px; flex: none; }
+.logo-mark svg { width: 100%; height: 100%; display: block; }
+.logo-word { font-weight: 800; letter-spacing: -.2px; color: #0f172a; font-size: 17px; display: inline-flex; align-items: baseline; gap: 6px; }
+.logo-word small { font-size: 9.5px; font-weight: 700; color: #0f7a4f; letter-spacing: 1.1px; }
+.logo-sm .logo-mark { width: 28px; height: 28px; }
+.logo-sm .logo-word { font-size: 15px; }
+.logo-invert .logo-word { color: #fff; }
+.logo-invert .logo-word small { color: #86efac; }
+.brand { display: inline-flex; align-items: center; text-decoration: none; }
+.side-brand { display: flex; align-items: center; padding: 4px 0 14px; }
+
+/* ---------- language switch ---------- */
+.lang-switch { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border: 1px solid #dbe3ec; border-radius: 999px; font-size: 13px; background: #fff; }
+.lang-switch a { color: #475569; text-decoration: none; font-weight: 600; }
+.lang-switch a:hover { color: #0f7a4f; }
+.lang-switch .sep { color: #cbd5e1; }
+.lang-switch-sm { padding: 4px 9px; font-size: 12px; }
+.lang-switch svg { color: #64748b; }
+
+/* ---------- header order: brand first in document order, actions pushed to the far end ---------- */
+.nav-inner .brand { order: 0; margin-inline-start: 0; }
+.nav-inner .nav-links { order: 1; }
+.nav-inner .nav-toggle { order: 2; }
+.nav-inner .nav-actions { order: 3; margin-inline-start: auto; margin-inline-end: 0; }
+
+/* ---------- person icon instead of an Arabic initial ---------- */
+.avatar { display: inline-flex; align-items: center; justify-content: center; }
+.avatar .person { display: block; }
+
+/* ---------- phone-width nav strip: show that it scrolls ---------- */
+.side-nav { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; -webkit-overflow-scrolling: touch; }
+.side-nav::-webkit-scrollbar { height: 5px; }
+.side-nav::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+.side-nav:dir(rtl) { mask-image: linear-gradient(to left, #000 72%, transparent 100%); }
+.side-nav:dir(ltr) { mask-image: linear-gradient(to right, #000 72%, transparent 100%); }
+
+/* ---------- tables: money never wraps ---------- */
+.table-wrap .data { min-width: 940px; }
+.data td.cell-money { white-space: nowrap; }
+.data td .btn, .data td button { white-space: nowrap; }
+
+/* ---------- forms ---------- */
+.form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 16px; }
+.form-grid .field { display: flex; flex-direction: column; gap: 6px; }
+.form-grid label { font-size: 13px; font-weight: 600; color: #475569; }
+.form-grid input, .form-grid select { padding: 10px 12px; border: 1px solid #dbe3ec; border-radius: 9px; font: inherit; background: #fff; }
+.form-grid .form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 10px; }
+@media (max-width: 900px) { .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } .form-grid .form-actions .btn { width: 100%; } }
+
+/* every cell but the name column stays on one line */
+.data td:not(:first-child) { white-space: nowrap; }

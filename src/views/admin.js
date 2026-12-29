@@ -1,5 +1,5 @@
 import { adminShell, esc } from './layout.js';
-import { money, num, arDate, arShortDate, arDateTime } from '../format.js';
+import { money, num, arDate, arShortDate, arDateTime, chartDate } from '../format.js';
 
 function chart(series, height = 250) {
   const max = Math.max(...series.map((s) => s.total), 1);
@@ -10,7 +10,7 @@ function chart(series, height = 250) {
         return `<div class="col">
           <div class="val">${esc(num(s.total))}</div>
           <div class="bar" style="height:${h}%" title="${esc(arShortDate(s.day))} · ${esc(money(s.total))}"></div>
-          <div class="cap">${esc(arShortDate(s.day))}</div>
+          <div class="cap">${esc(chartDate(s.day))}</div>
         </div>`;
       })
       .join('\n    ')}
@@ -38,7 +38,7 @@ function statusChip(status) {
 export function dashboardPage({ user, kpis, series, activity, overdueList, quotes, flash }) {
   const content = `
   <div class="kpi-grid">
-    ${kpi('فاتورة', num(kpis.invoices), `${kpis.overdue} فاتورة متأخرة`, kpis.overdue ? 'down' : '')}
+    ${kpi('الفواتير', num(kpis.invoices), `${kpis.overdue} فاتورة متأخرة`, kpis.overdue ? 'down' : '')}
     ${kpi('تم تحصيله', money(kpis.collected), 'إجمالي المحصّل', 'up')}
     ${kpi('مستحق', money(kpis.due), `${kpis.openQuotes} عرض سعر مفتوح`, 'down')}
   </div>
@@ -88,7 +88,7 @@ export function dashboardPage({ user, kpis, series, activity, overdueList, quote
   return adminShell({ user, title: 'لوحة التحكم', active: '/app', content, flash });
 }
 
-export function clientsPage({ user, clients, flash }) {
+export function clientsPage({ user, clients, flash, error = '', form = {} }) {
   const content = `
   <div class="kpi-grid four">
     ${kpi('العملاء', num(clients.length), 'مسجلين')}
@@ -97,28 +97,41 @@ export function clientsPage({ user, clients, flash }) {
     ${kpi('متوسط الفاتورة للعميل', money(clients.reduce((a, c) => a + c.billed, 0) / (clients.length || 1)), 'تقديري')}
   </div>
   <div class="card">
-    <div class="card-head"><h3>العملاء</h3><span class="muted">${esc(num(clients.length))} عميل</span></div>
+    <div class="card-head"><h3>العملاء</h3><span class="muted">${esc(num(clients.length))} من العملاء</span></div>
     <div class="table-wrap">
       <table class="data">
-        <thead><tr><th>العميل</th><th>مسؤول التواصل</th><th>الهاتف</th><th>المدينة</th><th>الرقم الضريبي</th><th>إجمالي المفوتر</th><th>المستحق</th></tr></thead>
+        <thead><tr><th>العميل</th><th>مسؤول التواصل</th><th>الهاتف</th><th>المدينة</th><th>الرقم الضريبي</th><th>إجمالي المفوتر</th><th>المستحق</th><th></th></tr></thead>
         <tbody>
           ${clients
             .map(
               (c) => `<tr><td class="cell-strong">${esc(c.name)}</td><td>${esc(c.contact)}</td>
               <td class="cell-muted" dir="ltr">${esc(c.phone)}</td><td class="cell-muted">${esc(c.city)}</td>
               <td class="cell-muted" dir="ltr">${esc(c.tax_no || '—')}</td>
-              <td>${esc(money(c.billed))}</td>
-              <td class="${c.open > 0 ? 'cell-strong' : 'cell-muted'}">${esc(money(c.open))}</td></tr>`
+              <td class="cell-money">${esc(money(c.billed))}</td>
+              <td class="cell-money ${c.open > 0 ? 'cell-strong' : 'cell-muted'}">${esc(money(c.open))}</td>
+              <td><form method="post" action="/app/clients" class="inline-form" onsubmit="return confirm('حذف العميل؟');"><input type="hidden" name="action" value="delete" /><input type="hidden" name="id" value="${c.id}" /><button class="btn btn-sm btn-outline" type="submit">حذف</button></form></td></tr>`
             )
             .join('')}
         </tbody>
       </table>
     </div>
+  </div>
+  <div class="card add-card">
+    <div class="card-head"><h3>إضافة عميل جديد</h3></div>
+    <form method="post" action="/app/clients" class="form-grid">
+      <input type="hidden" name="action" value="create" />
+      <div class="field"><label>اسم العميل</label><input name="name" required value="${esc(form.name || '')}" /></div>
+      <div class="field"><label>مسؤول التواصل</label><input name="contact" required value="${esc(form.contact || '')}" /></div>
+      <div class="field"><label>الهاتف</label><input name="phone" dir="ltr" required value="${esc(form.phone || '')}" /></div>
+      <div class="field"><label>المدينة</label><input name="city" required value="${esc(form.city || '')}" /></div>
+      <div class="field"><label>الرقم الضريبي</label><input name="tax_no" dir="ltr" value="${esc(form.tax_no || '')}" /></div>
+      <div class="form-actions"><button class="btn" type="submit">إضافة العميل</button></div>
+    </form>
   </div>`;
-  return adminShell({ user, title: 'العملاء', active: '/app/clients', content, flash });
+  return adminShell({ user, title: 'العملاء', active: '/app/clients', content, flash, error });
 }
 
-export function itemsPage({ user, items, flash }) {
+export function itemsPage({ user, items, flash, error = '', form = {} }) {
   const content = `
   <div class="kpi-grid four">
     ${kpi('الأصناف', num(items.length), 'خدمات ومنتجات')}
@@ -127,24 +140,37 @@ export function itemsPage({ user, items, flash }) {
     ${kpi('نسبة الضريبة', '14%', 'على كل الأصناف')}
   </div>
   <div class="card">
-    <div class="card-head"><h3>الأصناف والخدمات</h3><span class="muted">${esc(num(items.length))} صنف</span></div>
+    <div class="card-head"><h3>الأصناف والخدمات</h3><span class="muted">${esc(num(items.length))} من الأصناف</span></div>
     <div class="table-wrap">
       <table class="data">
-        <thead><tr><th>الصنف</th><th>النوع</th><th>الوحدة</th><th>السعر</th><th>الضريبة</th><th>الكمية المفوترة</th><th>الإجمالي</th></tr></thead>
+        <thead><tr><th>الصنف</th><th>النوع</th><th>الوحدة</th><th>السعر</th><th>الضريبة</th><th>الكمية المفوترة</th><th>الإجمالي</th><th></th></tr></thead>
         <tbody>
           ${items
             .map(
               (i) => `<tr><td class="cell-strong">${esc(i.name)}</td><td><span class="chip navy">${esc(i.kind)}</span></td>
-              <td class="cell-muted">${esc(i.unit)}</td><td>${esc(money(i.price))}</td>
+              <td class="cell-muted">${esc(i.unit)}</td><td class="cell-money">${esc(money(i.price))}</td>
               <td class="cell-muted">${esc(num(i.tax_rate))}%</td><td>${esc(num(i.qty))}</td>
-              <td class="cell-strong">${esc(money(i.billed))}</td></tr>`
+              <td class="cell-strong cell-money">${esc(money(i.billed))}</td>
+              <td><form method="post" action="/app/items" class="inline-form" onsubmit="return confirm('حذف الصنف؟');"><input type="hidden" name="action" value="delete" /><input type="hidden" name="id" value="${i.id}" /><button class="btn btn-sm btn-outline" type="submit">حذف</button></form></td></tr>`
             )
             .join('')}
         </tbody>
       </table>
     </div>
+  </div>
+  <div class="card add-card">
+    <div class="card-head"><h3>إضافة صنف جديد</h3></div>
+    <form method="post" action="/app/items" class="form-grid">
+      <input type="hidden" name="action" value="create" />
+      <div class="field"><label>اسم الصنف</label><input name="name" required value="${esc(form.name || '')}" /></div>
+      <div class="field"><label>النوع</label><select name="kind"><option>خدمة</option><option>منتج</option><option>اشتراك</option></select></div>
+      <div class="field"><label>الوحدة</label><input name="unit" required value="${esc(form.unit || '')}" /></div>
+      <div class="field"><label>السعر</label><input name="price" type="number" step="0.01" min="0" required value="${esc(form.price || '')}" /></div>
+      <div class="field"><label>نسبة الضريبة %</label><input name="tax_rate" type="number" step="0.1" min="0" value="${esc(form.tax_rate || 14)}" /></div>
+      <div class="form-actions"><button class="btn" type="submit">إضافة الصنف</button></div>
+    </form>
   </div>`;
-  return adminShell({ user, title: 'الأصناف', active: '/app/items', content, flash });
+  return adminShell({ user, title: 'الأصناف', active: '/app/items', content, flash, error });
 }
 
 export function quotesPage({ user, quotes, flash }) {
@@ -433,4 +459,48 @@ export function settingsPage({ user, settings, flash }) {
     </div>
   </div>`;
   return adminShell({ user, title: 'الإعدادات', active: '/app/settings', content, flash });
+}
+
+
+export function usersPage({ user, users, admins, staff, flash = '', error = '', form = {} }) {
+  const content = `
+  <div class="kpi-grid">
+    ${kpi('المستخدمون', num(users.length), 'حسابات مسجلة')}
+    ${kpi('المديرون', num(admins), 'صلاحيات كاملة')}
+    ${kpi('الموظفون', num(staff), 'بدون صلاحية إدارة')}
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>المستخدمون والصلاحيات</h3></div>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>المستخدم</th><th>الصلاحية</th><th>الوظيفة</th><th>البريد</th><th></th></tr></thead>
+        <tbody>
+          ${users
+            .map(
+              (u) => `<tr>
+              <td class="cell-strong">${esc(u.name)}${u.id === user.id ? ' <span class="chip navy">حسابك</span>' : ''}</td>
+              <td><span class="chip ${u.role === 'admin' ? 'navy' : ''}">${esc(u.role === 'admin' ? 'مدير' : u.role === 'staff' ? 'موظف' : 'تاجر')}</span></td>
+              <td class="cell-muted">${esc(u.job_title)}</td>
+              <td class="cell-muted" dir="ltr">${esc(u.email)}</td>
+              <td>${u.id === user.id ? '<span class="cell-muted">حسابك</span>' : `<form method="post" action="/app/admin" class="inline-form" onsubmit="return confirm('حذف هذا المستخدم؟');"><input type="hidden" name="action" value="delete" /><input type="hidden" name="id" value="${u.id}" /><button class="btn btn-sm btn-outline" type="submit">حذف</button></form>`}</td>
+            </tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card add-card">
+    <div class="card-head"><h3>إضافة مستخدم جديد</h3></div>
+    <form method="post" action="/app/admin" class="form-grid">
+      <input type="hidden" name="action" value="create" />
+      <div class="field"><label>الاسم</label><input name="name" required value="${esc(form.name || '')}" /></div>
+      <div class="field"><label>البريد الإلكتروني</label><input name="email" type="email" dir="ltr" required value="${esc(form.email || '')}" /></div>
+      <div class="field"><label>كلمة المرور</label><input name="password" type="password" minlength="8" required /></div>
+      <div class="field"><label>الصلاحية</label><select name="role"><option value="admin">مدير</option><option value="staff">موظف</option><option value="merchant">تاجر</option></select></div>
+      <div class="field"><label>الوظيفة</label><input name="job_title" required placeholder="مثال: محاسب" value="${esc(form.job_title || '')}" /></div>
+      <div class="form-actions"><button class="btn" type="submit">إضافة المستخدم</button></div>
+    </form>
+  </div>`;
+  return adminShell({ user, title: 'المستخدمون والصلاحيات', active: '/app/admin', content, flash, error });
 }

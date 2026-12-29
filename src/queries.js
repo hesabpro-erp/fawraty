@@ -1,4 +1,4 @@
-import { all, one } from './db.js';
+import { all, one, run } from './db.js';
 
 export function kpis() {
   const inv = one(
@@ -179,4 +179,64 @@ export function lastPayment() {
     `SELECT p.amount, p.method, p.created_at, c.name AS client FROM payments p
      JOIN clients c ON c.id = p.client_id ORDER BY p.created_at DESC LIMIT 1`
   );
+}
+
+
+// ---------- clients ----------
+export function createClient({ name, contact, phone, city, taxNo }) {
+  const r = run(
+    'INSERT INTO clients (name, contact, phone, city, tax_no) VALUES (?, ?, ?, ?, ?)',
+    name, contact, phone, city, taxNo || null
+  );
+  return Number(r.lastInsertRowid);
+}
+
+export function clientInvoiceCount(id) {
+  return one('SELECT count(*) AS n FROM invoices WHERE client_id = ?', id).n;
+}
+
+export function deleteClient(id) {
+  if (clientInvoiceCount(id) > 0) return { ok: false, error: 'العميل عنده فواتير، مش ممكن يتحذف' };
+  run('DELETE FROM clients WHERE id = ?', id);
+  return { ok: true };
+}
+
+// ---------- items ----------
+export function createItem({ name, kind, unit, price, taxRate }) {
+  const r = run(
+    'INSERT INTO items (name, kind, unit, price, tax_rate) VALUES (?, ?, ?, ?, ?)',
+    name, kind, unit, price, taxRate
+  );
+  return Number(r.lastInsertRowid);
+}
+
+export function itemUsageCount(id) {
+  return one('SELECT count(*) AS n FROM invoice_items WHERE item_id = ?', id).n;
+}
+
+export function deleteItem(id) {
+  if (itemUsageCount(id) > 0) return { ok: false, error: 'الصنف مستخدم في فواتير، مش ممكن يتحذف' };
+  run('DELETE FROM items WHERE id = ?', id);
+  return { ok: true };
+}
+
+// ---------- users ----------
+export function usersList() {
+  return all('SELECT id, name, email, role, job_title FROM users ORDER BY id');
+}
+
+export function adminCount() {
+  return one("SELECT count(*) AS n FROM users WHERE role = 'admin'").n;
+}
+
+export function createUser({ name, email, passwordHash, role, jobTitle }) {
+  const r = run(
+    'INSERT INTO users (name, email, password_hash, role, job_title) VALUES (?, ?, ?, ?, ?)',
+    name, email, passwordHash, role, jobTitle
+  );
+  return Number(r.lastInsertRowid);
+}
+
+export function deleteUser(id) {
+  run('DELETE FROM users WHERE id = ?', id);
 }
