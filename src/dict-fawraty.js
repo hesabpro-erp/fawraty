@@ -1,5 +1,8 @@
 // Fawraty vocabulary for the bilingual layer (Arabic -> English).
 export const FAW = {
+  "السابق": "Previous",
+  "التالي": "Next",
+  "ترقيم الصفحات": "Pagination",
   "الرئيسية": "Home",
   "العملاء": "Clients",
   "الأصناف": "Items",

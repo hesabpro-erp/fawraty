@@ -273,14 +273,65 @@ table.data td { font-size: 14px; }
 .data td:not(:first-child) { white-space: nowrap; }
 
 /* At 1280 the card gives the table 905px of content box, but the 940px floor made
-   it scroll and pushed the status column out of view. Below 1360 the floor comes
-   off: money cells keep their own nowrap, and the columns that can wrap, wrap. */
-@media (max-width: 1360px) {
+   it scroll and pushed the status column out of view. Between 1100 and 1360 the
+   floor comes off: money cells keep their own nowrap, and the columns that can
+   wrap, wrap. Narrower than 1100 the floor stays, because there the table is
+   meant to scroll inside its card instead of crushing eight columns into 390px. */
+@media (min-width: 1100px) and (max-width: 1360px) {
   .table-wrap .data {
     min-width: 0;
   }
   .table-wrap .data th,
   .table-wrap .data td {
     white-space: normal;
+  }
+}
+
+/* ---------------- List pager ----------------
+   Sits under the table, outside the horizontal scroller, so a phone never has
+   to scroll sideways to reach it. */
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line, #e2e8f0);
+}
+
+.pager .pg-btn {
+  display: inline-block;
+  border: 1px solid var(--line, #e2e8f0);
+  border-radius: 999px;
+  padding: 7px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  background: #fff;
+  color: #475569;
+  line-height: 1.6;
+}
+
+.pager .pg-btn:hover {
+  border-color: var(--navy, #12314f);
+  color: var(--navy, #12314f);
+}
+
+.pager .pg-btn.is-off {
+  opacity: 0.45;
+  background: #f8fafc;
+  cursor: default;
+}
+
+.pager .pg-pos {
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+}
+
+@media (max-width: 520px) {
+  .pager {
+    justify-content: center;
   }
 }

@@ -65,14 +65,14 @@ export function activity(limit = 5) {
   }));
 }
 
-export function invoicesList(limit = 40, status = '') {
+export function invoicesList(limit = 40, status = '', offset = 0) {
   const where = status ? 'WHERE i.status = ?' : '';
-  const params = status ? [status, limit] : [limit];
+  const params = status ? [status, limit, offset] : [limit, offset];
   return all(
     `SELECT i.*, c.name AS client, u.name AS issuer
      FROM invoices i JOIN clients c ON c.id = i.client_id JOIN users u ON u.id = i.user_id
      ${where}
-     ORDER BY i.issue_date DESC LIMIT ?`,
+     ORDER BY i.issue_date DESC, i.id DESC LIMIT ? OFFSET ?`,
     ...params
   );
 }
@@ -91,12 +91,16 @@ export function invoiceTotals() {
   );
 }
 
-export function clientsList() {
-  return all(
-    `SELECT c.*, coalesce(sum(i.total),0) AS billed, coalesce(sum(i.total - i.paid),0) AS open
+export function clientsList(limit = null, offset = 0) {
+  const sql = `SELECT c.*, coalesce(sum(i.total),0) AS billed, coalesce(sum(i.total - i.paid),0) AS open
      FROM clients c LEFT JOIN invoices i ON i.client_id = c.id
-     GROUP BY c.id ORDER BY billed DESC`
-  );
+     GROUP BY c.id ORDER BY billed DESC, c.id`;
+  if (limit == null) return all(sql);
+  return all(`${sql} LIMIT ? OFFSET ?`, limit, offset);
+}
+
+export function clientsCount() {
+  return one('SELECT count(*) AS n FROM clients').n;
 }
 
 export function itemsList() {
@@ -114,13 +118,22 @@ export function quotesList() {
   );
 }
 
-export function paymentsList(limit = 40) {
+export function paymentsList(limit = 40, offset = 0) {
   return all(
     `SELECT p.*, c.name AS client, i.number FROM payments p
      JOIN clients c ON c.id = p.client_id LEFT JOIN invoices i ON i.id = p.invoice_id
-     ORDER BY p.created_at DESC LIMIT ?`,
-    limit
+     ORDER BY p.created_at DESC, p.id DESC LIMIT ? OFFSET ?`,
+    limit,
+    offset
   );
+}
+
+export function paymentsCount() {
+  return one('SELECT count(*) AS n FROM payments').n;
+}
+
+export function paymentsStats() {
+  return one('SELECT count(*) AS n, coalesce(sum(amount),0) AS total FROM payments');
 }
 
 export function recurringList() {
@@ -229,8 +242,14 @@ export function deleteItem(id) {
 }
 
 // ---------- users ----------
-export function usersList() {
-  return all('SELECT id, name, email, role, job_title FROM users ORDER BY id');
+export function usersList(limit = null, offset = 0) {
+  const sql = 'SELECT id, name, email, role, job_title FROM users ORDER BY id';
+  if (limit == null) return all(sql);
+  return all(`${sql} LIMIT ? OFFSET ?`, limit, offset);
+}
+
+export function usersCount() {
+  return one('SELECT count(*) AS n FROM users').n;
 }
 
 export function adminCount() {

@@ -42,6 +42,36 @@ function statusChip(status) {
   return `<span class="chip ${map[status] ?? 'grey'}">${esc(status)}</span>`;
 }
 
+// A list longer than one page gets a pager directly under it. Every link keeps
+// the filters the page was opened with and the language, so page 3 of a filtered
+// list is still that filter in that language. The current page is clamped into
+// range so an out-of-range link never shows an empty list.
+function pagerHref(base, params, page) {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params || {})) if (v) qs.set(k, String(v));
+  if (page > 1) qs.set('page', String(page));
+  const s = qs.toString();
+  return s ? `${base}?${s}` : base;
+}
+
+function pager({ page = 1, pages = 1, base, params = {}, lang = 'ar' }) {
+  if (!(pages > 1)) return '';
+  const p = Math.min(Math.max(1, page), pages);
+  const keep = { ...params, lang };
+  const prev = p > 1
+    ? `<a class="pg-btn" rel="prev" href="${esc(pagerHref(base, keep, p - 1))}">السابق</a>`
+    : '<span class="pg-btn is-off">السابق</span>';
+  const next = p < pages
+    ? `<a class="pg-btn" rel="next" href="${esc(pagerHref(base, keep, p + 1))}">التالي</a>`
+    : '<span class="pg-btn is-off">التالي</span>';
+  return `<nav class="pager" aria-label="ترقيم الصفحات">${prev}<span class="pg-pos">صفحة ${p} من ${pages}</span>${next}</nav>`;
+}
+
+// "X of Y" for a list header: X is the rows on this page, Y the count query.
+function countNote(shown, total) {
+  return `<span class="muted" style="font-weight:500;font-size:13px">— ${esc(num(shown))} من ${esc(num(total))}</span>`;
+}
+
 export function dashboardPage({ user, kpis, series, activity, overdueList, quotes, flash }) {
   const base = staffBase(user);
   const content = `
@@ -96,16 +126,18 @@ export function dashboardPage({ user, kpis, series, activity, overdueList, quote
   return adminShell({ user, title: 'لوحة التحكم', active: '/app', content, flash });
 }
 
-export function clientsPage({ user, clients, flash, error = '', form = {} }) {
+export function clientsPage({ user, clients, flash, error = '', form = {}, total = clients.length, sums = null, page = 1, pages = 1, lang = 'ar', base = '/app/clients' }) {
+  const billed = sums ? sums.billed : clients.reduce((a, c) => a + c.billed, 0);
+  const open = sums ? sums.open : clients.reduce((a, c) => a + c.open, 0);
   const content = `
   <div class="kpi-grid four">
-    ${kpi('العملاء', num(clients.length), 'مسجلين')}
-    ${kpi('إجمالي المفوتر', money(clients.reduce((a, c) => a + c.billed, 0)), 'كل الفواتير')}
-    ${kpi('مستحق على العملاء', money(clients.reduce((a, c) => a + c.open, 0)), 'غير محصّل', 'down')}
-    ${kpi('متوسط الفاتورة للعميل', money(clients.reduce((a, c) => a + c.billed, 0) / (clients.length || 1)), 'تقديري')}
+    ${kpi('العملاء', num(total), 'مسجلين')}
+    ${kpi('إجمالي المفوتر', money(billed), 'كل الفواتير')}
+    ${kpi('مستحق على العملاء', money(open), 'غير محصّل', 'down')}
+    ${kpi('متوسط الفاتورة للعميل', money(billed / (total || 1)), 'تقديري')}
   </div>
   <div class="card">
-    <div class="card-head"><h3>العملاء</h3><span class="muted">${esc(num(clients.length))} من العملاء</span></div>
+    <div class="card-head"><h3>العملاء ${countNote(clients.length, total)}</h3></div>
     <div class="table-wrap">
       <table class="data">
         <thead><tr><th>العميل</th><th>مسؤول التواصل</th><th>الهاتف</th><th>المدينة</th><th>الرقم الضريبي</th><th>إجمالي المفوتر</th><th>المستحق</th><th></th></tr></thead>
@@ -117,16 +149,17 @@ export function clientsPage({ user, clients, flash, error = '', form = {} }) {
               <td class="cell-muted" dir="ltr">${esc(c.tax_no || '—')}</td>
               <td class="cell-money">${esc(money(c.billed))}</td>
               <td class="cell-money ${c.open > 0 ? 'cell-strong' : 'cell-muted'}">${esc(money(c.open))}</td>
-              <td><form method="post" action="/app/clients" class="inline-form" data-confirm="حذف العميل؟"><input type="hidden" name="action" value="delete" /><input type="hidden" name="id" value="${c.id}" /><button class="btn btn-sm btn-outline" type="submit">حذف</button></form></td></tr>`
+              <td><form method="post" action="${base}" class="inline-form" data-confirm="حذف العميل؟"><input type="hidden" name="action" value="delete" /><input type="hidden" name="id" value="${c.id}" /><button class="btn btn-sm btn-outline" type="submit">حذف</button></form></td></tr>`
             )
             .join('')}
         </tbody>
       </table>
     </div>
+    ${pager({ page, pages, base, lang })}
   </div>
   <div class="card add-card">
     <div class="card-head"><h3>إضافة عميل جديد</h3></div>
-    <form method="post" action="/app/clients" class="form-grid">
+    <form method="post" action="${base}" class="form-grid">
       <input type="hidden" name="action" value="create" />
       <div class="field"><label>اسم العميل</label><input name="name" required value="${esc(form.name || '')}" /></div>
       <div class="field"><label>مسؤول التواصل</label><input name="contact" required value="${esc(form.contact || '')}" /></div>
@@ -209,10 +242,9 @@ export function quotesPage({ user, quotes, flash }) {
   return adminShell({ user, title: 'عروض الأسعار', active: '/app/quotes', content, flash });
 }
 
-export function invoicesPage({ user, invoices, totals, clients, items, flash, error, status = '', base = '/app/invoices', total = 0 }) {
+export function invoicesPage({ user, invoices, totals, clients, items, flash, error, status = '', base = '/app/invoices', total = 0, page = 1, pages = 1, lang = 'ar' }) {
   const filters = ['', 'مدفوعة', 'مرسلة', 'متأخرة', 'مسودة'];
   const shown = invoices.length;
-  const capped = total > shown;
   const content = `
   <div class="kpi-grid four">
     ${kpi('الفواتير', num(totals.n), 'إجمالي')}
@@ -241,7 +273,7 @@ export function invoicesPage({ user, invoices, totals, clients, items, flash, er
 
   <div class="card">
     <div class="card-head">
-      <h3>الفواتير${capped ? ` <span class="muted" style="font-weight:500;font-size:13px">— ${esc(num(shown))} من ${esc(num(total))}</span>` : ''}</h3>
+      <h3>الفواتير ${countNote(shown, total)}</h3>
       <div class="filters">
         ${filters.map((f) => `<a class="${f === status ? 'on' : ''}" href="${base}${f ? `?status=${encodeURIComponent(f)}` : ''}">${esc(f || 'الكل')}</a>`).join('')}
       </div>
@@ -262,20 +294,22 @@ export function invoicesPage({ user, invoices, totals, clients, items, flash, er
         </tbody>
       </table>
     </div>
+    ${pager({ page, pages, base, params: { status }, lang })}
   </div>`;
   return adminShell({ user, title: 'الفواتير', active: '/app/invoices', content, flash, error });
 }
 
-export function paymentsPage({ user, payments, kpis, flash }) {
+export function paymentsPage({ user, payments, kpis, flash, total = payments.length, stats = null, page = 1, pages = 1, lang = 'ar', base = '/app/payments' }) {
+  const sum = stats ? stats.total : payments.reduce((a, p) => a + p.amount, 0);
   const content = `
   <div class="kpi-grid four">
-    ${kpi('عدد الدفعات', num(payments.length), 'مسجلة')}
+    ${kpi('عدد الدفعات', num(total), 'مسجلة')}
     ${kpi('إجمالي المحصّل', money(kpis.collected), 'من الفواتير', 'up')}
     ${kpi('المستحق', money(kpis.due), 'لم يُحصّل بعد', 'down')}
-    ${kpi('متوسط الدفعة', money(payments.reduce((a, p) => a + p.amount, 0) / (payments.length || 1)), 'لكل دفعة')}
+    ${kpi('متوسط الدفعة', money(sum / (total || 1)), 'لكل دفعة')}
   </div>
   <div class="card">
-    <div class="card-head"><h3>سجل المدفوعات</h3><span class="muted">آخر ${esc(num(payments.length))} دفعة</span></div>
+    <div class="card-head"><h3>سجل المدفوعات ${countNote(payments.length, total)}</h3></div>
     <div class="table-wrap">
       <table class="data">
         <thead><tr><th>المرجع</th><th>العميل</th><th>الفاتورة</th><th>طريقة الدفع</th><th>التاريخ</th><th>المبلغ</th></tr></thead>
@@ -290,6 +324,7 @@ export function paymentsPage({ user, payments, kpis, flash }) {
         </tbody>
       </table>
     </div>
+    ${pager({ page, pages, base, lang })}
   </div>`;
   return adminShell({ user, title: 'المدفوعات', active: '/app/payments', content, flash });
 }
@@ -470,15 +505,15 @@ export function settingsPage({ user, settings, users = [], nextInvoice = '', fla
 }
 
 
-export function usersPage({ user, users, admins, staff, flash = '', error = '', form = {} }) {
+export function usersPage({ user, users, admins, staff, flash = '', error = '', form = {}, total = users.length, page = 1, pages = 1, lang = 'ar' }) {
   const content = `
   <div class="kpi-grid">
-    ${kpi('المستخدمون', num(users.length), 'حسابات مسجلة')}
+    ${kpi('المستخدمون', num(total), 'حسابات مسجلة')}
     ${kpi('المديرون', num(admins), 'صلاحيات كاملة')}
     ${kpi('الموظفون', num(staff), 'بدون صلاحية إدارة')}
   </div>
   <div class="card">
-    <div class="card-head"><h3>المستخدمون والصلاحيات</h3></div>
+    <div class="card-head"><h3>المستخدمون والصلاحيات ${countNote(users.length, total)}</h3></div>
     <div class="table-wrap">
       <table class="data">
         <thead><tr><th>المستخدم</th><th>الصلاحية</th><th>الوظيفة</th><th>البريد</th><th></th></tr></thead>
@@ -497,6 +532,7 @@ export function usersPage({ user, users, admins, staff, flash = '', error = '', 
         </tbody>
       </table>
     </div>
+    ${pager({ page, pages, base: '/app/admin', lang })}
   </div>
   <div class="card add-card">
     <div class="card-head"><h3>إضافة مستخدم جديد</h3></div>

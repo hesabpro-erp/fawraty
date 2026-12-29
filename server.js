@@ -109,6 +109,16 @@ function safeNext(value) {
 // mere presence of a session: no session goes to /login with the way back, a role
 // the route does not accept goes to the home that belongs to it. Call it as the
 // first line of a guarded route and return when it says no.
+// A list page takes ?page=N, clamped into range so an out-of-range link never
+// shows an empty list. Page size is the list's own, unchanged.
+function pageArgs(url, limit, total) {
+  const pages = Math.max(1, Math.ceil(total / limit));
+  let page = Number.parseInt(url.searchParams.get('page') || '1', 10);
+  if (!Number.isFinite(page) || page < 1) page = 1;
+  if (page > pages) page = pages;
+  return { page, pages, limit, offset: (page - 1) * limit };
+}
+
 function allow(res, user, roles, pathname) {
   if (!user) {
     redirect(res, `/login?next=${encodeURIComponent(pathname)}`);
@@ -284,9 +294,21 @@ const server = http.createServer(async (req, res) => {
           q.createClient({ name, contact, phone, city, taxNo });
           return redirect(res, `/app/staff/clients?msg=${encodeURIComponent(flashMsg(res.lang, 'clientAdded', name))}`);
         }
+        const allClients = q.clientsList();
+        const clTotal = allClients.length;
+        const pgCl = pageArgs(url, 10, clTotal);
         sendHtml(res, admin.clientsPage({
           user,
-          clients: q.clientsList(),
+          clients: allClients.slice(pgCl.offset, pgCl.offset + pgCl.limit),
+          total: clTotal,
+          sums: {
+            billed: allClients.reduce((a, c) => a + c.billed, 0),
+            open: allClients.reduce((a, c) => a + c.open, 0),
+          },
+          page: pgCl.page,
+          pages: pgCl.pages,
+          lang: res.lang,
+          base: '/app/staff/clients',
           flash: msg,
           error: err,
           form: {
@@ -302,15 +324,20 @@ const server = http.createServer(async (req, res) => {
 
       if (sub === '/invoices') {
         const status = url.searchParams.get('status') || '';
+        const invTotal = q.invoicesCount(status);
+        const pgInv = pageArgs(url, 40, invTotal);
         sendHtml(res, admin.invoicesPage({
           user,
-          invoices: q.invoicesList(40, status),
+          invoices: q.invoicesList(40, status, pgInv.offset),
           totals: q.invoiceTotals(),
           clients: q.clients(),
           items: q.items(),
           status,
           base: '/app/staff/invoices',
-          total: q.invoicesCount(status),
+          total: invTotal,
+          page: pgInv.page,
+          pages: pgInv.pages,
+          lang: res.lang,
           flash: msg,
           error: err,
         }));
@@ -336,7 +363,20 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (sub === '/payments') {
-        sendHtml(res, admin.paymentsPage({ user, payments: q.paymentsList(30), kpis: q.kpis(), flash: msg }));
+        const payTotal = q.paymentsCount();
+        const pgPay = pageArgs(url, 30, payTotal);
+        sendHtml(res, admin.paymentsPage({
+          user,
+          payments: q.paymentsList(30, pgPay.offset),
+          kpis: q.kpis(),
+          total: payTotal,
+          stats: q.paymentsStats(),
+          page: pgPay.page,
+          pages: pgPay.pages,
+          lang: res.lang,
+          base: '/app/staff/payments',
+          flash: msg,
+        }));
         return;
       }
 
@@ -380,9 +420,21 @@ const server = http.createServer(async (req, res) => {
           q.createClient({ name, contact, phone, city, taxNo });
           return redirect(res, `/app/clients?msg=${encodeURIComponent(flashMsg(res.lang, 'clientAdded', name))}`);
         }
+        const allClients = q.clientsList();
+        const clTotal = allClients.length;
+        const pgCl = pageArgs(url, 10, clTotal);
         sendHtml(res, admin.clientsPage({
           user,
-          clients: q.clientsList(),
+          clients: allClients.slice(pgCl.offset, pgCl.offset + pgCl.limit),
+          total: clTotal,
+          sums: {
+            billed: allClients.reduce((a, c) => a + c.billed, 0),
+            open: allClients.reduce((a, c) => a + c.open, 0),
+          },
+          page: pgCl.page,
+          pages: pgCl.pages,
+          lang: res.lang,
+          base: '/app/clients',
           flash: msg,
           error: err,
           form: {
@@ -463,12 +515,19 @@ const server = http.createServer(async (req, res) => {
           q.createUser({ name, email, passwordHash: hashPassword(password), role, jobTitle: jobTitle || 'موظف' });
           return redirect(res, `/app/admin?msg=${encodeURIComponent(flashMsg(res.lang, 'clientAdded', name))}`);
         }
-        const users = q.usersList();
+        const userTotal = q.usersCount();
+        const pgUsers = pageArgs(url, 10, userTotal);
+        const adminTotal = q.adminCount();
+        const users = q.usersList(10, pgUsers.offset);
         sendHtml(res, admin.usersPage({
           user,
           users,
-          admins: q.adminCount(),
-          staff: users.filter((u) => u.role !== 'admin').length,
+          total: userTotal,
+          admins: adminTotal,
+          staff: userTotal - adminTotal,
+          page: pgUsers.page,
+          pages: pgUsers.pages,
+          lang: res.lang,
           flash: msg,
           error: err,
         }));
@@ -482,15 +541,20 @@ const server = http.createServer(async (req, res) => {
 
       if (pathname === '/app/invoices') {
         const status = url.searchParams.get('status') || '';
+        const invTotal = q.invoicesCount(status);
+        const pgInv = pageArgs(url, 40, invTotal);
         sendHtml(res, admin.invoicesPage({
           user,
-          invoices: q.invoicesList(40, status),
+          invoices: q.invoicesList(40, status, pgInv.offset),
           totals: q.invoiceTotals(),
           clients: q.clients(),
           items: q.items(),
           status,
           base: '/app/invoices',
-          total: q.invoicesCount(status),
+          total: invTotal,
+          page: pgInv.page,
+          pages: pgInv.pages,
+          lang: res.lang,
           flash: msg,
           error: err,
         }));
@@ -513,7 +577,19 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (pathname === '/app/payments') {
-        sendHtml(res, admin.paymentsPage({ user, payments: q.paymentsList(30), kpis: q.kpis(), flash: msg }));
+        const payTotal = q.paymentsCount();
+        const pgPay = pageArgs(url, 30, payTotal);
+        sendHtml(res, admin.paymentsPage({
+          user,
+          payments: q.paymentsList(30, pgPay.offset),
+          kpis: q.kpis(),
+          total: payTotal,
+          stats: q.paymentsStats(),
+          page: pgPay.page,
+          pages: pgPay.pages,
+          lang: res.lang,
+          flash: msg,
+        }));
         return;
       }
 
