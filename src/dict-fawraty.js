@@ -23,7 +23,8 @@ export const FAW = {
   "حسابي": "My account",
   "التنبيهات": "Alerts",
   "القائمة": "Menu",
-  "عربي": "AR",
+  // «عربي» stays Arabic on the English page: the toggle names the language it
+  // switches to, the way the other apps label theirs.
   "اللغة": "Language",
   "العربية (RTL)": "Arabic (RTL)",
   "اللغة الافتراضية": "Default language",
