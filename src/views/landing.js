@@ -1,16 +1,25 @@
 import { doc, publicNav, publicFooter, esc } from './layout.js';
 import { money, num, arShortDate } from '../format.js';
 
+// the hero chart carries the same three marks as the console charts: first,
+// middle and last of its own series, one legend, one tooltip per bar
 function heroBars(series) {
   const max = Math.max(...series.map((s) => s.total), 1);
+  const mid = Math.floor((series.length - 1) / 2);
+  const axis = [series[0], series[mid], series[series.length - 1]];
   return `<div class="mini-bars">
       ${series
         .map((s) => {
-          const h = Math.max(8, Math.round((s.total / max) * 100));
-          return `<span style="height:${h}%" title="${esc(arShortDate(s.day))} · ${esc(money(s.total))}"></span>`;
+          const h = s.total === 0 ? 0 : Math.max(8, Math.round((s.total / max) * 100));
+          const tip = `${arShortDate(s.day)} · ${money(s.total)}`;
+          return `<span class="${h ? '' : 'zero'}" style="height:${h}%" title="${esc(tip)}" data-tip="${esc(tip)}"></span>`;
         })
-        .join('\n      ')}
-    </div>`;
+        .join('')}
+    </div>
+    <div class="chart-axis">
+      ${axis.map((s) => `<span>${esc(arShortDate(s.day))}</span>`).join('')}
+    </div>
+    <div class="chart-legend"><span class="sw"></span>مبيعات يومية</div>`;
 }
 
 const PHOTOS = { '🧾': 'invoice', '📄': 'contract', '⏰': 'calc', '💳': 'payment' };
@@ -102,11 +111,16 @@ export function landingPage({ kpis, series, featured }) {
         ${series
           .map((s) => {
             const max = Math.max(...series.map((x) => x.total), 1);
-            const h = Math.max(8, Math.round((s.total / max) * 100));
-            return `<div class="col"><div class="val">${esc(num(s.total))}</div><div class="bar" style="height:${h}%"></div><div class="cap">${esc(arShortDate(s.day))}</div></div>`;
+            const h = s.total === 0 ? 0 : Math.max(8, Math.round((s.total / max) * 100));
+            const tip = `${arShortDate(s.day)} · ${money(s.total)}`;
+            return `<div class="col" title="${esc(tip)}" data-tip="${esc(tip)}"><div class="bar${h ? '' : ' zero'}" style="height:${h}%"></div></div>`;
           })
-          .join('\n        ')}
+          .join('')}
       </div>
+      <div class="chart-axis">
+        ${[series[0], series[Math.floor((series.length - 1) / 2)], series[series.length - 1]].map((s) => `<span>${esc(arShortDate(s.day))}</span>`).join('')}
+      </div>
+      <div class="chart-legend"><span class="sw"></span>مبيعات يومية</div>
     </div>
   </section>
 

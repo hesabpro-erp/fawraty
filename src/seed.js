@@ -75,7 +75,6 @@ const SETTINGS = {
   currency: 'ج',
   tax_rate: '14',
   invoice_prefix: 'INV',
-  footer_note: 'بيانات تجريبية للعرض.',
 };
 
 // Split a target sum into n varied amounts (rounded to 10) that add up exactly.

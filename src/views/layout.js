@@ -1,3 +1,4 @@
+import { currentLang } from '../format.js';
 import { getSetting } from '../db.js';
 
 export function esc(value) {
@@ -51,10 +52,11 @@ export function personIcon() {
   return `<svg class="person" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8.4" r="3.4"/><path d="M5 19.4c1.2-3.4 3.7-5 7-5s5.8 1.6 7 5"/></svg>`;
 }
 
-// A real switch: each option is a link that sets the language cookie and returns here.
+// One target, not a pair: the link names the language you are not reading.
 export function langSwitch({ compact = false } = {}) {
+  const en = currentLang() === 'en';
   return `<span class="lang-switch${compact ? ' lang-switch-sm' : ''}">${globeIcon()}
-    <a href="/lang/ar">عربي</a><span class="sep">|</span><a href="/lang/en">EN</a>
+    <a href="${en ? '/lang/ar' : '/lang/en'}">${en ? 'عربي' : 'EN'}</a>
   </span>`;
 }
 
@@ -98,7 +100,7 @@ export function publicFooter() {
     <div><h4>الشركة</h4><ul><li>${esc(getSetting('company_name', ''))}</li><li>${esc(getSetting('address', ''))}</li><li>${esc(getSetting('phone', ''))}</li></ul></div>
     <div><h4>الدعم</h4><ul><li>دليل الاستخدام</li><li>الأسئلة الشائعة</li><li>سياسة الخصوصية</li></ul></div>
   </div>
-  <div class="note">${esc(getSetting('footer_note', 'بيانات تجريبية للعرض.'))} · © 2026 Fawraty</div>
+  <div class="note">© 2026 Fawraty</div>
 </footer>`;
 }
 

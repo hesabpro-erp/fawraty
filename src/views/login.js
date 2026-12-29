@@ -1,4 +1,4 @@
-import { doc, esc, globeIcon } from './layout.js';
+import { doc, esc, globeIcon, langSwitch } from './layout.js';
 import { money, num } from '../format.js';
 
 const DEMO = [
@@ -11,6 +11,7 @@ export function loginPage({ error = '', kpis, next = '' }) {
   const body = `<div class="auth-wrap">
   <section class="auth-side">
     <div class="brand" style="color:#fff;margin:0;font-size:24px">Fawraty</div>
+    <div style="margin-top:10px">${langSwitch()}</div>
     <h2>فاتورتك في دقيقة<br />وتحصيلك تحت عينك</h2>
     <p>نظام سهل وسريع على الكمبيوتر والموبايل، بالعربي والإنجليزي.</p>
     <div class="stats">

@@ -1626,3 +1626,94 @@ table.data tbody tr:hover {
     border-radius: 0;
   }
 }
+
+/* ---------------- chart axis, legend and tooltip ----------------
+   three labels (first, middle, last), one legend swatch, one tooltip per bar */
+.chart-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.chart-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #475569;
+}
+
+.chart-legend .sw {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: linear-gradient(to top, #0f4c3a, #22c55e);
+}
+
+.chart .col[data-tip] {
+  cursor: default;
+}
+
+.chart .col[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0b1226;
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 4px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+  z-index: 3;
+}
+
+.chart .col[data-tip]:hover::after {
+  opacity: 1;
+}
+
+.chart .bar.zero {
+  display: none;
+}
+
+/* the hero chart's bars: a zero draws nothing, and the tooltip sits above the bar */
+.mini-bars span {
+  position: relative;
+}
+
+.mini-bars span.zero {
+  display: none;
+}
+
+.mini-bars span[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0b1226;
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 4px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+  z-index: 3;
+}
+
+.mini-bars span[data-tip]:hover::after {
+  opacity: 1;
+}

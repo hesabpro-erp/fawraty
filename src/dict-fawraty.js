@@ -32,7 +32,6 @@ export const FAW = {
   "سياسة الخصوصية": "Privacy policy",
   "اتصل بنا": "Contact us",
   "تسجيل الدخول": "Sign in",
-  "بيانات تجريبية للعرض.": "Demo data for display.",
   "فاتورتك في دقيقة": "Your invoice in a minute",
   "وتحصيلك تحت عينك": "and your collections in sight",
   "نظام سهل وسريع على الكمبيوتر والموبايل، بالعربي والإنجليزي.": "A fast, simple system on desktop and mobile, in Arabic and English.",
@@ -465,4 +464,5 @@ export const FAW = {
   "وصول": "access",
   "مستحق على الفواتير": "Outstanding on invoices",
   "فتح": "Open",
+  "مبيعات يومية": "Daily sales",
 };

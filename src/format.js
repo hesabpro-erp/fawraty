@@ -15,6 +15,7 @@ const EN_DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Sa
 // ever travels through the translation dictionary.
 let LANG = 'ar';
 export function setLang(lang) { LANG = lang === 'en' ? 'en' : 'ar'; return LANG; }
+export function currentLang() { return LANG; }
 
 const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 const nf2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -72,9 +73,10 @@ export function arShortDate(input) {
   return `${d.getDate()} ${months[d.getMonth()]}`;
 }
 
+// "16 Dec" in English, «16 ديسمبر» in Arabic - never "16/12", which an English
+// reader has to guess at
 export function chartDate(input) {
-  const d = new Date(input);
-  return `${d.getDate()}/${d.getMonth() + 1}`;
+  return arShortDate(input);
 }
 
 export function arDay(input) {

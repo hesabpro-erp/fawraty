@@ -1,20 +1,27 @@
 import { adminShell, esc } from './layout.js';
 import { money, num, arDate, arShortDate, arDateTime, chartDate, currencyLabel, seedText } from '../format.js';
 
-function chart(series, height = 250) {
+// A chart carries three labels - first, middle and last from its own series,
+// written the way the landing writes a date - plus a legend and a tooltip per bar.
+// No number and no caption per bar: that turns a chart into a table.
+function chart(series, height = 250, label = 'مبيعات يومية') {
+  if (!series.length) return '';
   const max = Math.max(...series.map((s) => s.total), 1);
+  const mid = Math.floor((series.length - 1) / 2);
+  const axis = [series[0], series[mid], series[series.length - 1]];
   return `<div class="chart" style="height:${height}px">
     ${series
       .map((s) => {
-        const h = Math.max(6, Math.round((s.total / max) * 100));
-        return `<div class="col">
-          <div class="val">${esc(num(s.total))}</div>
-          <div class="bar" style="height:${h}%" title="${esc(arShortDate(s.day))} · ${esc(money(s.total))}"></div>
-          <div class="cap">${esc(chartDate(s.day))}</div>
-        </div>`;
+        const tip = `${arShortDate(s.day)} · ${money(s.total)}`;
+        const h = s.total === 0 ? 0 : Math.max(6, Math.round((s.total / max) * 100));
+        return `<div class="col" title="${esc(tip)}" data-tip="${esc(tip)}"><div class="bar${h ? '' : ' zero'}" style="height:${h}%"></div></div>`;
       })
-      .join('\n    ')}
-  </div>`;
+      .join('')}
+  </div>
+  <div class="chart-axis">
+    ${axis.map((s) => `<span>${esc(arShortDate(s.day))}</span>`).join('')}
+  </div>
+  <div class="chart-legend"><span class="sw"></span>${esc(label)}</div>`;
 }
 
 function kpi(label, value, hint = '', tone = '') {
