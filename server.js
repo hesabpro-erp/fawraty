@@ -23,6 +23,10 @@ if (!isSeeded()) {
   console.log('seeded demo database');
 }
 
+// an install seeded before the footer was cleaned still holds the demo disclaimer
+// as a setting; remove it here so the deployed database loses it too
+run("DELETE FROM settings WHERE key = 'footer_note'");
+
 const MIME = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
