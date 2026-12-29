@@ -59,6 +59,7 @@ export function activity(limit = 5) {
   return invoices.map((i) => ({
     title: `فاتورة ${i.number}`,
     detail: i.status,
+    status: i.status,
     amount: i.total,
     date: i.issue_date,
   }));
@@ -239,4 +240,16 @@ export function createUser({ name, email, passwordHash, role, jobTitle }) {
 
 export function deleteUser(id) {
   run('DELETE FROM users WHERE id = ?', id);
+}
+
+// The number the next invoice will carry, worked out from the highest one issued.
+export function nextInvoiceNumber() {
+  const rows = all("SELECT number FROM invoices");
+  let max = 0;
+  for (const r of rows) {
+    const n = Number(String(r.number).replace(/[^0-9]/g, ''));
+    if (Number.isFinite(n) && n > max) max = n;
+  }
+  const prefix = settingsAll().invoice_prefix || 'INV';
+  return `${prefix}-${max + 1}`;
 }

@@ -385,7 +385,7 @@ textarea {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 22px;
-  padding-inline-end: 268px;
+  padding-inline-end: 330px;
 }
 
 .product-card {
@@ -728,6 +728,14 @@ textarea {
   outline: none;
 }
 
+/* a select draws its own text box: give it a fixed height and a line-height that
+   leaves room for descenders, or the tails of g, y and the comma get cut off */
+.field select {
+  height: 48px;
+  padding-block: 0;
+  line-height: 1.3;
+}
+
 .field input:focus,
 .field select:focus,
 .field textarea:focus {
@@ -750,17 +758,14 @@ textarea {
 
 .demo-btn {
   width: 100%;
-  text-align: right;
+  text-align: start;
   background: #f8fafc;
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 10px 12px;
   margin-bottom: 8px;
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  display: block;
 }
 
 .demo-btn:hover {
@@ -773,10 +778,13 @@ textarea {
 }
 
 .demo-btn small {
+  display: block;
+  margin-top: 4px;
   color: var(--muted);
   font-size: 12px;
   font-family: ui-monospace, monospace;
   direction: ltr;
+  text-align: start;
 }
 
 .alert {
@@ -968,6 +976,15 @@ textarea {
   grid-template-columns: repeat(4, 1fr);
 }
 
+.kpi-grid.five {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.kpi-grid.five .kpi .v {
+  font-size: 20px;
+  white-space: nowrap;
+}
+
 .kpi {
   background: var(--card);
   border-radius: var(--radius);
@@ -1015,8 +1032,13 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   margin-bottom: 14px;
+}
+
+.card-head .muted {
+  white-space: nowrap;
 }
 
 .card-head h3 {
@@ -1084,6 +1106,11 @@ textarea {
   overflow-x: auto;
 }
 
+/* a table in a half-width card has room for four columns, not eight */
+.grid-2 .table-wrap table.data {
+  min-width: 0;
+}
+
 table.data {
   width: 100%;
   border-collapse: collapse;
@@ -1091,7 +1118,7 @@ table.data {
 }
 
 table.data th {
-  text-align: right;
+  text-align: start;
   font-weight: 500;
   color: var(--muted);
   font-size: 12.5px;
@@ -1252,6 +1279,15 @@ table.data tbody tr:hover {
 
 .form-row.two {
   grid-template-columns: repeat(2, 1fr);
+}
+
+/* the invoice form: the item list carries a name and a price, so it gets the room */
+.form-row.invoice-row {
+  grid-template-columns: 1fr 1.6fr 0.55fr;
+}
+
+.form-row.invoice-row select {
+  text-overflow: ellipsis;
 }
 
 .inline-form {
@@ -1495,7 +1531,8 @@ table.data tbody tr:hover {
     grid-template-columns: 1fr;
   }
   .kpi-grid,
-  .kpi-grid.four {
+  .kpi-grid.four,
+  .kpi-grid.five {
     grid-template-columns: repeat(2, 1fr);
   }
   .form-row,

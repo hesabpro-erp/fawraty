@@ -204,6 +204,9 @@ const PATTERNS = [
   [/(\d{1,2}:\d{2})\s*ص/g, '$1 AM'],
   [/(\d{1,2}:\d{2})\s*م/g, '$1 PM'],
   [/([\d,]+)\s*ج(?![\u0600-\u06FF])/g, '$1 EGP'],
+  [/([\d,]+)\s+فاتورة(?![\u0600-\u06FF])/g, (m, n) => `${n} ${n.replace(/,/g, '') === '1' ? 'invoice' : 'invoices'}`],
+  [/([\d,]+)\s+عرض(?![\u0600-\u06FF])/g, (m, n) => `${n} ${n.replace(/,/g, '') === '1' ? 'quote' : 'quotes'}`],
+  [/([\d,]+)\s+دفعة(?![\u0600-\u06FF])/g, (m, n) => `${n} ${n.replace(/,/g, '') === '1' ? 'payment' : 'payments'}`],
   [/^\s*شهر\s+/, ''],
 ];
 
@@ -250,7 +253,11 @@ export function translateText(text) {
 
 export function translateHtml(html) {
   let out = html.replace(/>([^<]+)</g, (m, inner) => `>${translateText(inner)}<`);
-  out = out.replace(/(placeholder|title|aria-label|alt|data-label|data-l)="([^"]*)"/g, (m, attr, val) =>
+  // <meta name="description" content="..."> is page copy, not user data.
+  out = out.replace(/(<meta name="description" content=")([^"]*)(")/g, (m, a, val, b) =>
+    HAS_AR.test(val) ? a + translateText(val) + b : m
+  );
+  out = out.replace(/(placeholder|title|aria-label|alt|data-label|data-l|data-confirm)="([^"]*)"/g, (m, attr, val) =>
     HAS_AR.test(val) ? `${attr}="${translateText(val)}"` : m
   );
   return out;

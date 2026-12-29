@@ -1,5 +1,5 @@
 import { adminShell, esc } from './layout.js';
-import { money, num, arDate, arShortDate, arDateTime, chartDate } from '../format.js';
+import { money, num, arDate, arShortDate, arDateTime, chartDate, currencyLabel, seedText } from '../format.js';
 
 function chart(series, height = 250) {
   const max = Math.max(...series.map((s) => s.total), 1);
@@ -38,9 +38,9 @@ function statusChip(status) {
 export function dashboardPage({ user, kpis, series, activity, overdueList, quotes, flash }) {
   const content = `
   <div class="kpi-grid">
-    ${kpi('الفواتير', num(kpis.invoices), `${kpis.overdue} فاتورة متأخرة`, kpis.overdue ? 'down' : '')}
+    ${kpi('الفواتير', num(kpis.invoices), 'إجمالي الفواتير')}
     ${kpi('تم تحصيله', money(kpis.collected), 'إجمالي المحصّل', 'up')}
-    ${kpi('مستحق', money(kpis.due), `${kpis.openQuotes} عرض سعر مفتوح`, 'down')}
+    ${kpi('مستحق', money(kpis.due), 'مستحق على الفواتير', 'down')}
   </div>
 
   <div class="card">
@@ -55,14 +55,14 @@ export function dashboardPage({ user, kpis, series, activity, overdueList, quote
         .map(
           (a) => `<div class="activity-row">
             <div class="name"><span class="cell-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.6h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8.4h6M9 12h6M9 15.4h3.6"/></svg></span>${esc(a.title)}</div>
-            <div class="qty">${esc(a.detail)}</div>
-            <div><a class="chip" href="/app/invoices">عرض</a></div>
+            <div class="qty">${esc(money(a.amount))}</div>
+            <div>${statusChip(a.status)}</div>
           </div>`
         )
         .join('\n      ')}
     </div>
     <div class="card">
-      <div class="card-head"><h3>فواتير متأخرة</h3><a class="muted" href="/app/reminders">تذكيرات</a></div>
+      <div class="card-head"><h3>فواتير متأخرة</h3><a class="muted" href="/app/reminders">${num(kpis.overdue)} · تذكيرات</a></div>
       ${overdueList.length
         ? overdueList
             .map(
@@ -109,7 +109,7 @@ export function clientsPage({ user, clients, flash, error = '', form = {} }) {
               <td class="cell-muted" dir="ltr">${esc(c.tax_no || '—')}</td>
               <td class="cell-money">${esc(money(c.billed))}</td>
               <td class="cell-money ${c.open > 0 ? 'cell-strong' : 'cell-muted'}">${esc(money(c.open))}</td>
-              <td><form method="post" action="/app/clients" class="inline-form" onsubmit="return confirm('حذف العميل؟');"><input type="hidden" name="action" value="delete" /><input type="hidden" name="id" value="${c.id}" /><button class="btn btn-sm btn-outline" type="submit">حذف</button></form></td></tr>`
+              <td><form method="post" action="/app/clients" class="inline-form" data-confirm="حذف العميل؟"><input type="hidden" name="action" value="delete" /><input type="hidden" name="id" value="${c.id}" /><button class="btn btn-sm btn-outline" type="submit">حذف</button></form></td></tr>`
             )
             .join('')}
         </tbody>
@@ -151,7 +151,7 @@ export function itemsPage({ user, items, flash, error = '', form = {} }) {
               <td class="cell-muted">${esc(i.unit)}</td><td class="cell-money">${esc(money(i.price))}</td>
               <td class="cell-muted">${esc(num(i.tax_rate))}%</td><td>${esc(num(i.qty))}</td>
               <td class="cell-strong cell-money">${esc(money(i.billed))}</td>
-              <td><form method="post" action="/app/items" class="inline-form" onsubmit="return confirm('حذف الصنف؟');"><input type="hidden" name="action" value="delete" /><input type="hidden" name="id" value="${i.id}" /><button class="btn btn-sm btn-outline" type="submit">حذف</button></form></td></tr>`
+              <td><form method="post" action="/app/items" class="inline-form" data-confirm="حذف الصنف؟"><input type="hidden" name="action" value="delete" /><input type="hidden" name="id" value="${i.id}" /><button class="btn btn-sm btn-outline" type="submit">حذف</button></form></td></tr>`
             )
             .join('')}
         </tbody>
@@ -214,7 +214,7 @@ export function invoicesPage({ user, invoices, totals, clients, items, flash, er
   <div class="card">
     <div class="card-head"><h3>فاتورة جديدة</h3><span class="muted">تُسجَّل كمسودة أو مرسلة</span></div>
     <form method="post" action="/app/invoices/new">
-      <div class="form-row">
+      <div class="form-row invoice-row">
         <div class="field"><label>العميل</label>
           <select name="client_id" required>${clients.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
         <div class="field"><label>الصنف</label>
@@ -238,7 +238,7 @@ export function invoicesPage({ user, invoices, totals, clients, items, flash, er
     </div>
     <div class="table-wrap">
       <table class="data">
-        <thead><tr><th>رقم الفاتورة</th><th>العميل</th><th>الإصدار</th><th>الاستحقاق</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th></tr></thead>
+        <thead><tr><th>رقم الفاتورة</th><th>العميل</th><th>تاريخ الإصدار</th><th>الاستحقاق</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th></tr></thead>
         <tbody>
           ${invoices
             .map(
@@ -371,9 +371,10 @@ export function remindersPage({ user, rows, flash }) {
 
 export function reportsPage({ user, series, months, topClients, statuses, kpis }) {
   const content = `
-  <div class="kpi-grid four">
-    ${kpi('إجمالي الفواتير', money(kpis.total), `${num(kpis.invoices)} فاتورة`)}
-    ${kpi('المحصّل', money(kpis.collected), 'نسبة التحصيل ' + Math.round((kpis.collected / (kpis.total || 1)) * 100) + '%', 'up')}
+  <div class="kpi-grid five">
+    ${kpi('قيمة الفواتير', money(kpis.total), `${num(kpis.invoices)} فاتورة`)}
+    ${kpi('المحصّل', money(kpis.collected), 'إجمالي المحصّل', 'up')}
+    ${kpi('معدل التحصيل', Math.round((kpis.collected / (kpis.total || 1)) * 100) + '%', 'من قيمة الفواتير', 'up')}
     ${kpi('المستحق', money(kpis.due), 'على العملاء', 'down')}
     ${kpi('المصروفات', money(kpis.expenses), 'خلال الفترة', 'down')}
   </div>
@@ -386,12 +387,12 @@ export function reportsPage({ user, series, months, topClients, statuses, kpis }
       <div class="card-head"><h3>أعلى العملاء</h3></div>
       <div class="table-wrap">
         <table class="data">
-          <thead><tr><th>العميل</th><th>الفواتير</th><th>المفوتر</th><th>المستحق</th></tr></thead>
+          <thead><tr><th>العميل</th><th>الفواتير</th><th>المفوتر</th></tr></thead>
           <tbody>
             ${topClients
               .map(
                 (c) => `<tr><td class="cell-strong">${esc(c.name)}</td><td>${esc(num(c.invoices))}</td>
-                <td>${esc(money(c.billed))}</td><td class="cell-muted">${esc(money(c.open))}</td></tr>`
+                <td>${esc(money(c.billed))}</td></tr>`
               )
               .join('')}
           </tbody>
@@ -420,20 +421,20 @@ export function reportsPage({ user, series, months, topClients, statuses, kpis }
   return adminShell({ user, title: 'التقارير', active: '/app/reports', content });
 }
 
-export function settingsPage({ user, settings, flash }) {
+export function settingsPage({ user, settings, users = [], nextInvoice = '', flash }) {
   const content = `
   <div class="grid-2">
     <div class="card">
       <div class="card-head"><h3>بيانات النشاط</h3></div>
       <form method="post" action="/app/settings">
-        <div class="field"><label>اسم النشاط</label><input name="company_name" value="${esc(settings.company_name)}" required /></div>
+        <div class="field"><label>اسم النشاط</label><input name="company_name" value="${esc(seedText(settings.company_name))}" required /></div>
         <div class="form-row two">
           <div class="field"><label>الهاتف</label><input name="phone" value="${esc(settings.phone)}" dir="ltr" /></div>
           <div class="field"><label>الرقم الضريبي</label><input name="tax_no" value="${esc(settings.tax_no)}" dir="ltr" /></div>
         </div>
-        <div class="field"><label>العنوان</label><input name="address" value="${esc(settings.address)}" /></div>
+        <div class="field"><label>العنوان</label><input name="address" value="${esc(seedText(settings.address))}" /></div>
         <div class="form-row two">
-          <div class="field"><label>العملة</label><input name="currency" value="${esc(settings.currency)}" /></div>
+          <div class="field"><label>العملة</label><input name="currency" value="${esc(currencyLabel(settings.currency))}" /></div>
           <div class="field"><label>نسبة الضريبة %</label><input name="tax_rate" type="number" min="0" max="100" value="${esc(settings.tax_rate)}" /></div>
         </div>
         <button class="btn" type="submit" style="margin-top:6px">حفظ الإعدادات</button>
@@ -441,21 +442,18 @@ export function settingsPage({ user, settings, flash }) {
     </div>
     <div class="card">
       <div class="card-head"><h3>المستخدمون والصلاحيات</h3></div>
-      <div class="table-wrap">
-        <table class="data">
-          <thead><tr><th>المستخدم</th><th>الدور</th><th>الصلاحيات</th></tr></thead>
-          <tbody>
-            <tr><td class="cell-strong">محمد رجب</td><td><span class="chip">مدير</span></td><td class="cell-muted">كل الشاشات والإعدادات</td></tr>
-            <tr><td class="cell-strong">خالد فتحي</td><td><span class="chip navy">محاسب</span></td><td class="cell-muted">فواتير وتحصيل، بدون إعدادات</td></tr>
-            <tr><td class="cell-strong">محل السلام</td><td><span class="chip navy">صاحب نشاط</span></td><td class="cell-muted">تطبيق الموبايل فقط</td></tr>
-          </tbody>
-        </table>
-      </div>
+      ${users
+        .map(
+          (u) => `<div class="stat-line"><span>${esc(u.name)}</span><b><span class="chip${u.role === 'admin' ? '' : ' navy'}">${esc(
+            u.role === 'admin' ? 'مدير' : u.role === 'staff' ? 'محاسب' : 'صاحب نشاط'
+          )}</span></b></div>`
+        )
+        .join('')}
+      <p class="cell-muted" style="margin-top:8px;font-size:13px">الصلاحيات تتغير من شاشة المستخدمين والصلاحيات.</p>
       <div class="card-head" style="margin-top:18px"><h3>معلومات النظام</h3></div>
       <div class="stat-line"><span>الإصدار</span><b>1.0.0</b></div>
-      <div class="stat-line"><span>قاعدة البيانات</span><b>SQLite</b></div>
       <div class="stat-line"><span>اللغة الافتراضية</span><b>العربية (RTL)</b></div>
-      <div class="stat-line"><span>ترقيم الفواتير</span><b>${esc(settings.invoice_prefix)}-1045</b></div>
+      <div class="stat-line"><span>رقم الفاتورة التالي</span><b>${esc(nextInvoice)}</b></div>
     </div>
   </div>`;
   return adminShell({ user, title: 'الإعدادات', active: '/app/settings', content, flash });
@@ -482,7 +480,7 @@ export function usersPage({ user, users, admins, staff, flash = '', error = '', 
               <td><span class="chip ${u.role === 'admin' ? 'navy' : ''}">${esc(u.role === 'admin' ? 'مدير' : u.role === 'staff' ? 'موظف' : 'تاجر')}</span></td>
               <td class="cell-muted">${esc(u.job_title)}</td>
               <td class="cell-muted" dir="ltr">${esc(u.email)}</td>
-              <td>${u.id === user.id ? '<span class="cell-muted">حسابك</span>' : `<form method="post" action="/app/admin" class="inline-form" onsubmit="return confirm('حذف هذا المستخدم؟');"><input type="hidden" name="action" value="delete" /><input type="hidden" name="id" value="${u.id}" /><button class="btn btn-sm btn-outline" type="submit">حذف</button></form>`}</td>
+              <td>${u.id === user.id ? '<span class="cell-muted">حسابك</span>' : `<form method="post" action="/app/admin" class="inline-form" data-confirm="حذف هذا المستخدم؟"><input type="hidden" name="action" value="delete" /><input type="hidden" name="id" value="${u.id}" /><button class="btn btn-sm btn-outline" type="submit">حذف</button></form>`}</td>
             </tr>`
             )
             .join('')}

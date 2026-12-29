@@ -102,28 +102,35 @@ export function publicFooter() {
 </footer>`;
 }
 
+// path suffix, label, who sees it: 'all' = admin and staff, 'admin' = admin only.
 const NAV = [
-  ['/app', 'الرئيسية', 'both'],
-  ['/app/clients', 'العملاء', 'both'],
-  ['/app/items', 'الأصناف', 'both'],
-  ['/app/quotes', 'العروض', 'both'],
-  ['/app/invoices', 'الفواتير', 'both'],
-  ['/app/payments', 'المدفوعات', 'both'],
-  ['/app/recurring', 'الفواتير المتكررة', 'both'],
-  ['/app/expenses', 'المصروفات', 'both'],
-  ['/app/reminders', 'التذكيرات', 'both'],
-  ['/app/reports', 'التقارير', 'both'],
-  ['/app/admin', 'المستخدمون والصلاحيات', 'admin'],
-  ['/app/settings', 'الإعدادات', 'admin'],
+  ['', 'الرئيسية', 'all'],
+  ['/clients', 'العملاء', 'all'],
+  ['/items', 'الأصناف', 'admin'],
+  ['/quotes', 'العروض', 'all'],
+  ['/invoices', 'الفواتير', 'all'],
+  ['/payments', 'المدفوعات', 'all'],
+  ['/recurring', 'الفواتير المتكررة', 'admin'],
+  ['/expenses', 'المصروفات', 'admin'],
+  ['/reminders', 'التذكيرات', 'admin'],
+  ['/reports', 'التقارير', 'admin'],
+  ['/admin', 'المستخدمون والصلاحيات', 'admin'],
+  ['/settings', 'الإعدادات', 'admin'],
 ];
 
+export function staffBase(user) {
+  return user && user.role === 'admin' ? '/app' : '/app/staff';
+}
+
 export function adminShell({ user, title, active, content, flash = '', error = '' }) {
-  const nav = NAV.filter(([, , scope]) => scope === 'both' || user.role === 'admin');
+  const base = staffBase(user);
+  const activeHref = active ? active.replace(/^\/app/, base) : '';
+  const nav = NAV.filter(([, , scope]) => scope === 'all' || user.role === 'admin').map(([suffix, label]) => [base + suffix, label]);
   const shell = `<div class="shell">
   <aside class="sidebar">
     <div class="side-brand">${logo({ size: 'sm', invert: true })}</div>
     <nav class="side-nav">
-      ${nav.map(([href, label]) => `<a href="${href}"${href === active ? ' class="active"' : ''}>${label}</a>`).join('\n      ')}
+      ${nav.map(([href, label]) => `<a href="${href}"${href === activeHref ? ' class="active"' : ''}>${label}</a>`).join('\n      ')}
     </nav>
     <div class="side-foot">
       <div class="who">${esc(user.name)}</div>
@@ -147,5 +154,12 @@ export function adminShell({ user, title, active, content, flash = '', error = '
     </div>
   </div>
 </div>`;
-  return doc({ title: `${title} · Fawraty`, description: title, body: shell });
+  const guarded = `${shell}
+<script>
+document.addEventListener('submit', function (e) {
+  var f = e.target.closest('form[data-confirm]');
+  if (f && !confirm(f.getAttribute('data-confirm'))) e.preventDefault();
+});
+</script>`;
+  return doc({ title: `${title} · Fawraty`, description: title, body: guarded });
 }

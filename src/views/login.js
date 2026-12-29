@@ -14,9 +14,9 @@ export function loginPage({ error = '', kpis, next = '' }) {
     <h2>فاتورتك في دقيقة<br />وتحصيلك تحت عينك</h2>
     <p>نظام سهل وسريع على الكمبيوتر والموبايل، بالعربي والإنجليزي.</p>
     <div class="stats">
-      <div><b>${esc(num(kpis.invoices))}</b><span>فاتورة</span></div>
-      <div><b>${esc(num(kpis.collected))}</b><span>تم تحصيله</span></div>
-      <div><b>${esc(num(kpis.due))}</b><span>مستحق</span></div>
+      <div><b>${esc(num(kpis.invoices))}</b><span>الفواتير</span></div>
+      <div><b>${esc(money(kpis.collected))}</b><span>تم تحصيله</span></div>
+      <div><b>${esc(money(kpis.due))}</b><span>مستحق</span></div>
     </div>
     <p style="font-size:13px;opacity:.8">${esc(money(kpis.openQuotesValue))} عروض أسعار مفتوحة</p>
   </section>

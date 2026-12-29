@@ -30,9 +30,9 @@ export function landingPage({ kpis, series, featured }) {
       </div>
       <div class="hero-card">
         <div class="mini-grid">
-          <div class="mini-kpi"><div class="v">${num(kpis.invoices)}</div><div class="l">فاتورة</div></div>
-          <div class="mini-kpi"><div class="v">${num(kpis.collected)} ج</div><div class="l">تم تحصيله</div></div>
-          <div class="mini-kpi"><div class="v">${num(kpis.due)} ج</div><div class="l">مستحق</div></div>
+          <div class="mini-kpi"><div class="v">${num(kpis.invoices)}</div><div class="l">الفواتير</div></div>
+          <div class="mini-kpi"><div class="v">${money(kpis.collected)}</div><div class="l">تم تحصيله</div></div>
+          <div class="mini-kpi"><div class="v">${money(kpis.due)}</div><div class="l">مستحق</div></div>
         </div>
         ${heroBars(series.slice(-12))}
       </div>

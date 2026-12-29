@@ -143,8 +143,9 @@ export function seed({ force = false } = {}) {
       const issue = iso(daysAgo, 9 + (counter % 8));
       const due = iso(daysAgo - 14, 12);
       const paid = status === 'مدفوعة' ? amount : 0;
+      const number = `INV-${1044 + counter}`;
       const res = insertInvoice.run(
-        `INV-${1044 + counter}`,
+        number,
         clientId,
         1 + (counter % 2),
         subtotal,
@@ -160,7 +161,7 @@ export function seed({ force = false } = {}) {
       const unitPrice = item[3];
       const qty = Math.max(1, Math.round(subtotal / unitPrice));
       insertLine.run(id, itemIdx + 1, item[0], qty, Math.round((subtotal / qty) * 100) / 100);
-      return { id, amount, clientId, issue, paid };
+      return { id, number, amount, clientId, issue, paid };
     };
 
     const paidInvoices = [];
@@ -225,7 +226,7 @@ export function seed({ force = false } = {}) {
       insertReminder.run(
         inv.id,
         i % 2 === 0 ? 'واتساب' : 'بريد إلكتروني',
-        `تذكير بسداد الفاتورة INV-${1045 + paidAmounts.length + 1 + i}`,
+        `تذكير بسداد الفاتورة ${inv.number}`,
         iso(-(i + 1), 10),
         i < 3 ? 'مجدول' : 'أُرسل'
       );

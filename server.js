@@ -12,7 +12,7 @@ import { loginPage } from './src/views/login.js';
 import { doc } from './src/views/layout.js';
 import * as admin from './src/views/admin.js';
 import { ownerApp } from './src/views/mobile.js';
-import { money } from './src/format.js';
+import { money, setLang, flashMsg } from './src/format.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -91,7 +91,28 @@ function serveStatic(req, res, pathname) {
 function homeFor(user) {
   if (!user) return '/login';
   if (user.role === 'admin') return '/app';
+  if (user.role === 'staff') return '/app/staff';
   return '/m/owner';
+}
+
+// A next hop may only point at a path on this site.
+function safeNext(value) {
+  const next = String(value || '');
+  return next.startsWith('/') && !next.startsWith('//') ? next : '';
+}
+
+// The one guard for every signed-in surface. The role decides the door, never the
+// mere presence of a session: no session goes to /login with the way back, a role
+// the route does not accept goes to the home that belongs to it. Call it as the
+// first line of a guarded route and return when it says no.
+function allow(res, user, roles, pathname) {
+  if (!user) {
+    redirect(res, `/login?next=${encodeURIComponent(pathname)}`);
+    return false;
+  }
+  if (roles.includes(user.role)) return true;
+  redirect(res, homeFor(user));
+  return false;
 }
 
 function createInvoice({ clientId, itemId, qty, status, userId }) {
@@ -149,6 +170,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   res.lang = langOf(req);
+  setLang(res.lang);
 
   if (pathname.startsWith('/lang/')) {
     const code = pathname.slice(6);
@@ -197,14 +219,15 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const token = signSession({ uid: found.id, exp: Date.now() + 7 * 86400000 });
-      redirect(res, body.get('next') || homeFor(found), {
+      redirect(res, safeNext(body.get('next')) || homeFor(found), {
         'Set-Cookie': `hp_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 86400}`,
       });
       return;
     }
 
     if (pathname.startsWith('/login/demo/') && req.method === 'GET') {
-      if (process.env.DISABLE_QUICK_LOGIN === '1') return redirect(res, '/login');
+      // No password-less way in unless the operator turns it on for a local demo.
+      if (process.env.DEMO_LOGIN !== '1') return redirect(res, '/login');
       const target = one('SELECT * FROM users WHERE role = ?', pathname.split('/').pop());
       if (!target) return redirect(res, '/login');
       const token = signSession({ uid: target.id, exp: Date.now() + 7 * 86400000 });
@@ -219,9 +242,103 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === '/app/staff' || pathname.startsWith('/app/staff/')) {
+      if (!allow(res, user, ['staff'], pathname)) return;
+      const sub = pathname.slice('/app/staff'.length) || '/';
+
+      if (sub === '/') {
+        sendHtml(res, admin.dashboardPage({
+          user,
+          kpis: q.kpis(),
+          series: q.dailySeries(14),
+          activity: q.activity(5),
+          overdueList: q.invoicesList(4, 'متأخرة'),
+          quotes: q.quotesList(),
+          flash: msg,
+        }));
+        return;
+      }
+
+      if (sub === '/clients') {
+        if (req.method === 'POST') {
+          const body = await readBody(req);
+          const action = String(body.get('action') || 'create');
+          if (action === 'delete') {
+            const out = q.deleteClient(Number(body.get('id')));
+            if (!out.ok) return redirect(res, `/app/staff/clients?err=${encodeURIComponent(out.error)}`);
+            return redirect(res, `/app/staff/clients?msg=${encodeURIComponent(flashMsg(res.lang, 'clientDeleted'))}`);
+          }
+          const name = String(body.get('name') || '').trim();
+          const contact = String(body.get('contact') || '').trim();
+          const phone = String(body.get('phone') || '').trim();
+          const city = String(body.get('city') || '').trim();
+          const taxNo = String(body.get('tax_no') || '').trim();
+          if (!name || !contact || !phone || !city) {
+            const keep = new URLSearchParams({ err: 'اكمل بيانات العميل', name, contact, phone, city, tax_no: taxNo });
+            return redirect(res, `/app/staff/clients?${keep.toString()}`);
+          }
+          q.createClient({ name, contact, phone, city, taxNo });
+          return redirect(res, `/app/staff/clients?msg=${encodeURIComponent(flashMsg(res.lang, 'clientAdded', name))}`);
+        }
+        sendHtml(res, admin.clientsPage({
+          user,
+          clients: q.clientsList(),
+          flash: msg,
+          error: err,
+          form: {
+            name: url.searchParams.get('name') || '',
+            contact: url.searchParams.get('contact') || '',
+            phone: url.searchParams.get('phone') || '',
+            city: url.searchParams.get('city') || '',
+            tax_no: url.searchParams.get('tax_no') || '',
+          },
+        }));
+        return;
+      }
+
+      if (sub === '/invoices') {
+        const status = url.searchParams.get('status') || '';
+        sendHtml(res, admin.invoicesPage({
+          user,
+          invoices: q.invoicesList(40, status),
+          totals: q.invoiceTotals(),
+          clients: q.clients(),
+          items: q.items(),
+          status,
+          flash: msg,
+          error: err,
+        }));
+        return;
+      }
+
+      if (sub === '/invoices/new' && req.method === 'POST') {
+        const body = await readBody(req);
+        const result = createInvoice({
+          clientId: Number(body.get('client_id')),
+          itemId: Number(body.get('item_id')),
+          qty: Number(body.get('qty')),
+          status: 'مسودة',
+          userId: user.id,
+        });
+        if (!result.ok) return redirect(res, `/app/staff/invoices?err=${encodeURIComponent(result.error)}`);
+        return redirect(res, `/app/staff/invoices?msg=${encodeURIComponent(flashMsg(res.lang, 'quoteIssued', result.number))}`);
+      }
+
+      if (sub === '/quotes') {
+        sendHtml(res, admin.quotesPage({ user, quotes: q.quotesList(), flash: msg }));
+        return;
+      }
+
+      if (sub === '/payments') {
+        sendHtml(res, admin.paymentsPage({ user, payments: q.paymentsList(30), kpis: q.kpis(), flash: msg }));
+        return;
+      }
+
+      return redirect(res, '/app/staff');
+    }
+
     if (pathname.startsWith('/app')) {
-      if (!user) return redirect(res, `/login?next=${encodeURIComponent(pathname)}`);
-      if (user.role !== 'admin') return redirect(res, homeFor(user));
+      if (!allow(res, user, ['admin'], pathname)) return;
 
       if (pathname === '/app') {
         sendHtml(res, admin.dashboardPage({
@@ -243,7 +360,7 @@ const server = http.createServer(async (req, res) => {
           if (action === 'delete') {
             const out = q.deleteClient(Number(body.get('id')));
             if (!out.ok) return redirect(res, `/app/clients?err=${encodeURIComponent(out.error)}`);
-            return redirect(res, `/app/clients?msg=${encodeURIComponent('تم حذف العميل')}`);
+            return redirect(res, `/app/clients?msg=${encodeURIComponent(flashMsg(res.lang, 'clientDeleted'))}`);
           }
           const name = String(body.get('name') || '').trim();
           const contact = String(body.get('contact') || '').trim();
@@ -255,7 +372,7 @@ const server = http.createServer(async (req, res) => {
             return redirect(res, `/app/clients?${keep.toString()}`);
           }
           q.createClient({ name, contact, phone, city, taxNo });
-          return redirect(res, `/app/clients?msg=${encodeURIComponent(`تمت إضافة ${name}`)}`);
+          return redirect(res, `/app/clients?msg=${encodeURIComponent(flashMsg(res.lang, 'clientAdded', name))}`);
         }
         sendHtml(res, admin.clientsPage({
           user,
@@ -280,7 +397,7 @@ const server = http.createServer(async (req, res) => {
           if (action === 'delete') {
             const out = q.deleteItem(Number(body.get('id')));
             if (!out.ok) return redirect(res, `/app/items?err=${encodeURIComponent(out.error)}`);
-            return redirect(res, `/app/items?msg=${encodeURIComponent('تم حذف الصنف')}`);
+            return redirect(res, `/app/items?msg=${encodeURIComponent(flashMsg(res.lang, 'itemDeleted'))}`);
           }
           const name = String(body.get('name') || '').trim();
           const kind = String(body.get('kind') || 'خدمة').trim();
@@ -292,7 +409,7 @@ const server = http.createServer(async (req, res) => {
             return redirect(res, `/app/items?${keep.toString()}`);
           }
           q.createItem({ name, kind, unit, price, taxRate });
-          return redirect(res, `/app/items?msg=${encodeURIComponent(`تمت إضافة ${name}`)}`);
+          return redirect(res, `/app/items?msg=${encodeURIComponent(flashMsg(res.lang, 'clientAdded', name))}`);
         }
         sendHtml(res, admin.itemsPage({
           user,
@@ -311,7 +428,6 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (pathname === '/app/admin') {
-        if (user.role !== 'admin') return redirect(res, '/app');
         if (req.method === 'POST') {
           const body = await readBody(req);
           const action = String(body.get('action') || 'create');
@@ -325,7 +441,7 @@ const server = http.createServer(async (req, res) => {
               return redirect(res, `/app/admin?err=${encodeURIComponent('لا يمكن حذف آخر مدير في النظام')}`);
             }
             q.deleteUser(id);
-            return redirect(res, `/app/admin?msg=${encodeURIComponent('تم حذف المستخدم')}`);
+            return redirect(res, `/app/admin?msg=${encodeURIComponent(flashMsg(res.lang, 'userDeleted'))}`);
           }
           const name = String(body.get('name') || '').trim();
           const email = String(body.get('email') || '').trim().toLowerCase();
@@ -339,7 +455,7 @@ const server = http.createServer(async (req, res) => {
             return redirect(res, `/app/admin?err=${encodeURIComponent('البريد مستخدم بالفعل')}`);
           }
           q.createUser({ name, email, passwordHash: hashPassword(password), role, jobTitle: jobTitle || 'موظف' });
-          return redirect(res, `/app/admin?msg=${encodeURIComponent(`تمت إضافة ${name}`)}`);
+          return redirect(res, `/app/admin?msg=${encodeURIComponent(flashMsg(res.lang, 'clientAdded', name))}`);
         }
         const users = q.usersList();
         sendHtml(res, admin.usersPage({
@@ -383,7 +499,7 @@ const server = http.createServer(async (req, res) => {
           userId: user.id,
         });
         redirect(res, result.ok
-          ? `/app/invoices?msg=${encodeURIComponent(`تم إصدار الفاتورة ${result.number} بإجمالي ${result.total}`)}`
+          ? `/app/invoices?msg=${encodeURIComponent(flashMsg(res.lang, 'invoiceIssued', result.number, result.total))}`
           : `/app/invoices?err=${encodeURIComponent(result.error)}`);
         return;
       }
@@ -421,19 +537,19 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (pathname === '/app/settings') {
-        if (user.role !== 'admin') return redirect(res, '/app?err=' + encodeURIComponent('الإعدادات للمدير فقط'));
         if (req.method === 'POST') {
           const body = await readBody(req);
           for (const key of ['company_name', 'phone', 'address', 'tax_no', 'currency', 'tax_rate']) {
-            const value = String(body.get(key) || '').trim();
+            let value = String(body.get(key) || '').trim();
+            if (key === 'currency' && /^egp$/i.test(value)) value = 'ج';
             if (value) {
               run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, value);
             }
           }
-          redirect(res, `/app/settings?msg=${encodeURIComponent('تم حفظ الإعدادات')}`);
+          redirect(res, `/app/settings?msg=${encodeURIComponent(flashMsg(res.lang, 'settingsSaved'))}`);
           return;
         }
-        sendHtml(res, admin.settingsPage({ user, settings: q.settingsAll(), flash: msg }));
+        sendHtml(res, admin.settingsPage({ user, settings: q.settingsAll(), users: q.usersList(), nextInvoice: q.nextInvoiceNumber(), flash: msg }));
         return;
       }
 
@@ -442,7 +558,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname.startsWith('/m/owner')) {
-      if (!user) return redirect(res, '/login?next=/m/owner');
+      if (!allow(res, user, ['merchant', 'staff', 'admin'], pathname)) return;
       if (!['merchant', 'staff', 'admin'].includes(user.role)) return redirect(res, '/login');
 
       if (pathname === '/m/owner/new' && req.method === 'POST') {
@@ -455,7 +571,7 @@ const server = http.createServer(async (req, res) => {
           userId: user.id,
         });
         redirect(res, result.ok
-          ? `/m/owner?msg=${encodeURIComponent(`تم إصدار ${result.number} بإجمالي ${result.total}`)}`
+          ? `/m/owner?msg=${encodeURIComponent(flashMsg(res.lang, 'quoteIssuedTotal', result.number, result.total))}`
           : `/m/owner?act=new&err=${encodeURIComponent(result.error)}`);
         return;
       }
